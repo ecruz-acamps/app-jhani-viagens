@@ -319,6 +319,7 @@ function render(){
   if(S.tela==="login"){app.innerHTML=vLogin();return}
   if(S.tela==="senha"){app.innerHTML=vSenha();return}
   if(S.tela==="viagens"){app.innerHTML=vViagens();return}
+  if(S.tela==="config"){app.innerHTML=vConfig();return}
   const v=S.viagem||{};const org=S.role!=="participante";
   const estado=S.offline?`<span class="pill warn"><span class="dot"></span>Offline${S.atualizadoEm?" · dados de "+hora(S.atualizadoEm):""}</span>`:'<span class="pill on"><span class="dot"></span>Sincronizado</span>';
   const pend=S.pendentes?`<span class="pill">${S.pendentes} alteração(ões) aguardando envio</span>`:"";
@@ -328,7 +329,7 @@ function render(){
   const varias=(S.me&&(S.me.trips.length>1||S.me.user.is_admin));
   const meu=org?`<div class="label">Total gasto</div><div class="v num">${money(totalGasto())}</div>`:`<div class="label">Falta pagar</div><div class="v num">${money(restanteDe(S.passageiro_id))}</div>`;
   let h=`<header class="top"><div style="min-width:0"><div class="label">${esc(v.destino||"Destino a definir")}</div><h1>${esc(v.nome||"Minha viagem")}</h1>
-    <div class="meta"><span>${esc(datas)}</span>${estado}${pend}${org?'<button class="ghost" data-act="edit-viagem">Editar viagem</button>':""}${varias?'<button class="ghost" data-act="trocar-viagem">Trocar viagem</button>':""}<button class="ghost" data-act="minha-senha">Minha senha</button><button class="ghost" data-act="sair">Sair</button></div></div>
+    <div class="meta"><span>${esc(datas)}</span>${estado}${pend}${org?'<button class="ghost" data-act="edit-viagem">Editar viagem</button>':""}${varias?'<button class="ghost" data-act="trocar-viagem">Trocar viagem</button>':""}${S.me&&S.me.user.is_admin?'<button class="ghost" data-act="config">Configurações</button>':""}<button class="ghost" data-act="minha-senha">Minha senha</button><button class="ghost" data-act="sair">Sair</button></div></div>
     <div class="total">${meu}</div></header>
     <nav class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${S.tab===k}" data-tab="${k}">${l}</button>`).join("")}</nav>`;
   if(S.err)h+=`<div class="notice err">${esc(S.err)}</div>`;
@@ -352,12 +353,55 @@ function vSenha(){const forc=S.me&&S.me.user.must_change;return `<div class="aut
   <div class="field"><label class="lb" for="s_nova">Nova senha (mínimo 6 caracteres)</label><input id="s_nova" name="nova" type="password" autocomplete="new-password" minlength="6" required></div>
   <div class="field"><label class="lb" for="s_conf">Repita a nova senha</label><input id="s_conf" name="conf" type="password" autocomplete="new-password" required></div>
   <div class="err" role="alert">${esc(S.senhaErr||"")}</div><div style="display:flex;gap:8px;justify-content:flex-end">${forc?"":'<button type="button" data-act="voltar-app">Cancelar</button>'}<button class="primary" type="submit">Salvar senha</button></div></form></div>`}
+/* ---------- configurações (só administrador) ---------- */
+function cfStatusHTML(){const c=S.cfg;if(!c)return '<p class="muted" style="margin:0">Carregando…</p>';
+  let pill;if(!c.configurado)pill='<span class="pill">Não configurado</span>';else if(c.conectado)pill='<span class="pill on"><span class="dot"></span>Conectado</span>';else if(c.erro)pill='<span class="pill warn">Com problema</span>';else if(c.rodando)pill='<span class="pill warn"><span class="dot"></span>Conectando…</span>';else pill='<span class="pill">Parado</span>';
+  return `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${pill}${c.configurado?`<span class="muted" style="font-size:.85rem">Token salvo terminando em <span class="mono">…${esc(c.final)}</span></span>`:""}</div>
+  ${c.erro?`<div class="notice err" style="margin:0">${esc(c.erro)}</div>`:""}
+  ${c.conectado?'<p class="muted" style="margin:0;font-size:.88rem">O app já está publicado. Abra o endereço que você criou na Cloudflare (por exemplo https://viagens.seudominio.com.br).</p>':""}
+  ${c.log&&c.log.length?`<details><summary class="muted" style="cursor:pointer;font-size:.85rem">Registros do túnel</summary><pre class="mono" style="white-space:pre-wrap;font-size:.75rem;max-height:220px;overflow:auto;margin:8px 0 0">${esc(c.log.join("\n"))}</pre></details>`:""}`}
+function vConfig(){const c=S.cfg;return `<div class="auth" style="max-width:640px">${marca()}
+  <div class="card" style="display:grid;gap:14px">
+  <div class="sec-head" style="margin:0"><div><h2>Configurações</h2><div class="muted" style="font-size:.88rem">Só o administrador vê esta tela.</div></div><button class="ghost" data-act="voltar-app">Voltar</button></div>
+  <h3 style="margin:4px 0 0">Publicar na internet pela Cloudflare</h3>
+  <div id="cfStatus" style="display:grid;gap:10px">${cfStatusHTML()}</div>
+  <form id="formTunel" style="display:grid;gap:10px">
+    <div class="field"><label class="lb" for="cf_token">Token do túnel da Cloudflare</label>
+    <textarea id="cf_token" name="token" rows="3" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Cole aqui o token (começa com eyJ…) ou o comando inteiro que a Cloudflare mostra" required></textarea></div>
+    <div class="err" role="alert">${esc(S.cfgErr||"")}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">${c&&c.configurado?'<button type="button" class="ghost danger" data-act="cf-remover">Remover token e despublicar</button>':""}<button class="primary" type="submit">${c&&c.configurado?"Trocar token":"Salvar e publicar"}</button></div>
+  </form>
+  <details${c&&c.configurado?"":" open"}><summary style="cursor:pointer;font-weight:600">Como criar o túnel na Cloudflare (passo a passo)</summary>
+  <div style="font-size:.92rem;line-height:1.55">
+  <p class="muted" style="margin:10px 0">Você precisa de uma conta gratuita na Cloudflare com o seu domínio (por exemplo <b>seudominio.com.br</b>) já adicionado nela.</p>
+  <ol style="padding-left:20px;margin:0;display:grid;gap:8px">
+    <li>Entre em <a href="https://one.dash.cloudflare.com" target="_blank" rel="noopener">one.dash.cloudflare.com</a> (painel <b>Zero Trust</b>). Na primeira vez a Cloudflare pede para escolher um nome de equipe e o plano <b>Free</b>.</li>
+    <li>No menu, abra <b>Networks › Tunnels</b> (em contas mais novas aparece como <b>Networks › Connectors › Cloudflare Tunnels</b>) e clique em <b>Create a tunnel</b>.</li>
+    <li>Escolha o tipo <b>Cloudflared</b>, dê um nome (por exemplo <span class="mono">viagens</span>) e clique em <b>Save tunnel</b>.</li>
+    <li>Na tela <b>Install and run a connector</b>, escolha qualquer sistema e copie o comando que aparece (ele contém o token, um texto longo que começa com <span class="mono">eyJ</span>). <b>Não precisa rodar esse comando no servidor:</b> cole aqui em cima e clique em <b>Salvar e publicar</b>. O app roda o túnel sozinho.</li>
+    <li>Espere o status aqui ficar <b>Conectado</b> (lá na Cloudflare o conector aparece como <b>Connected</b>/<b>Healthy</b>) e clique em <b>Next</b>.</li>
+    <li>Em <b>Public hostname</b> (ou <b>Published application routes</b>), preencha:
+      <ul style="padding-left:18px;margin:6px 0 0">
+        <li><b>Subdomain:</b> <span class="mono">viagens</span> e <b>Domain:</b> o seu domínio</li>
+        <li><b>Service › Type:</b> <span class="mono">HTTP</span> e <b>URL:</b> <span class="mono">localhost:4012</span></li>
+      </ul>
+      e salve.</li>
+    <li>Pronto: abra <span class="mono">https://viagens.seudominio.com.br</span> no celular, entre e use <b>Adicionar à tela inicial</b>.</li>
+  </ol>
+  <p class="muted" style="margin:12px 0 0;font-size:.85rem">Já usa um túnel da Cloudflare instalado direto no servidor? Então não precisa de token aqui: basta adicionar nesse túnel um hostname público com o serviço <span class="mono">http://localhost:4012</span>. Se a porta do app for outra, use a que você escolheu no instalador.</p>
+  </div></details>
+  </div></div>`}
+let cfTimer=null;
+async function carregarCfg(){try{S.cfg=(await api("GET","/admin/config")).tunel}catch(e){S.cfgErr=e.message}
+  if(S.tela!=="config"){clearInterval(cfTimer);cfTimer=null;return}
+  const el=$("#cfStatus");if(el)el.innerHTML=cfStatusHTML();}
+function abrirConfig(){if(S.tela!=="config")S.voltar=S.tela;S.tela="config";S.cfgErr=null;render();carregarCfg().then(()=>render());clearInterval(cfTimer);cfTimer=setInterval(carregarCfg,3000)}
 function vViagens(){const me=S.me;const ts=me?me.trips:[];return `<div class="auth" style="max-width:560px">${marca()}
   <div class="card" style="display:grid;gap:10px"><div class="sec-head" style="margin:0"><h2>Suas viagens</h2><span class="muted">Olá, ${esc(me&&me.user.nome||"")}</span></div>
   ${ts.length?ts.map(t=>`<button class="tripbtn" data-act="abrir-viagem" data-id="${esc(t.id)}"><b>${esc(t.nome)}</b><span class="pill${t.role==="organizador"?" on":""}">${t.role==="organizador"?"Organizador":"Participante"}</span></button>`).join(""):'<p class="muted" style="margin:0">Você ainda não está em nenhuma viagem.</p>'}
   ${me&&me.user.is_admin?`<form id="formNovaViagem" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><input name="nome" placeholder="Nome da nova viagem" style="flex:1;min-width:180px" required><button class="primary" type="submit">Criar viagem</button></form>`:""}
   <div class="err" role="alert">${esc(S.viagensErr||"")}</div>
-  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="ghost" data-act="minha-senha">Minha senha</button><button class="ghost" data-act="sair">Sair</button></div></div></div>`}
+  <div style="display:flex;gap:8px;justify-content:flex-end">${me&&me.user.is_admin?'<button class="ghost" data-act="config">Configurações</button>':""}<button class="ghost" data-act="minha-senha">Minha senha</button><button class="ghost" data-act="sair">Sair</button></div></div></div>`}
 
 /* ---------- acessos (organizador) ---------- */
 function senhaAleatoria(){const a="abcdefghjkmnpqrstuvwxyz23456789";let s="";const r=new Uint32Array(10);crypto.getRandomValues(r);r.forEach(n=>s+=a[n%a.length]);return s}
@@ -747,6 +791,8 @@ document.addEventListener("click",e=>{
     case "minha-senha":S.voltar=S.tela;S.tela="senha";S.senhaErr=null;return render();
     case "voltar-app":S.tela=S.voltar&&S.voltar!=="senha"?S.voltar:(TRIP?"app":"viagens");return render();
     case "sair":return sair();
+    case "config":return abrirConfig();
+    case "cf-remover":return confirmClick(t,async()=>{try{S.cfg=(await api("DELETE","/admin/config/tunel")).tunel;S.cfgErr=null}catch(e){S.cfgErr=e.message}render()});
     case "novo-acesso":S.novoAcesso=null;return formAcesso();
     case "reset-senha":S.novoAcesso=null;return formReset(id);
     case "del-acesso":return confirmClick(t,async()=>{try{await api("DELETE",`/trips/${TRIP}/membros/${id}`);S.novoAcesso=null;await carregarMembros()}catch(e){S.err=e.message;render()}});
@@ -785,10 +831,11 @@ document.addEventListener("submit",async e=>{
     if(f.id==="formLogin"){S.loginErr=null;S.loginUser=f.username.value.trim();await api("POST","/login",{username:f.username.value.trim(),password:f.password.value});await iniciar();return}
     if(f.id==="formSenha"){S.senhaErr=null;if(f.nova.value!==f.conf.value)throw new Error("As duas senhas novas não são iguais.");
       await api("POST","/me/senha",{atual:f.atual.value,nova:f.nova.value});await atualizarMe();S.tela=TRIP?"app":"viagens";if(!TRIP)return iniciar();render();return}
+    if(f.id==="formTunel"){S.cfgErr=null;S.cfg=(await api("PUT","/admin/config/tunel",{token:f.token.value})).tunel;render();return}
     if(f.id==="formNovaViagem"){const r=await api("POST","/trips",{nome:f.nome.value.trim()});await atualizarMe();return abrirViagem(r.id)}
   }catch(x){
     if(f.id==="formLogin")S.loginErr=x.status===0?"Sem conexão com o servidor.":x.message;
-    else if(f.id==="formSenha")S.senhaErr=x.message;else S.viagensErr=x.message;
+    else if(f.id==="formSenha")S.senhaErr=x.message;else if(f.id==="formTunel")S.cfgErr=x.message;else S.viagensErr=x.message;
     render();
   }finally{if(btn&&btn.isConnected)btn.disabled=false}
 });

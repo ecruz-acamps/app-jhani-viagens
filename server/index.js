@@ -8,6 +8,7 @@ const bcrypt = require("bcryptjs");
 const multer = require("multer");
 const { db, FILES_DIR } = require("./db");
 const { filtrarParaParticipante, arquivosVisiveis } = require("./permissoes");
+const tunel = require("./tunel");
 
 const PORT = Number(process.env.PORT || 4012);
 const SESSION_DAYS = Number(process.env.SESSION_DAYS || 60);
@@ -48,6 +49,10 @@ function membro(req, res, next) {
   if (!m && !req.user.is_admin) return res.status(404).json({ erro: "Viagem não encontrada." });
   if (!db.prepare("SELECT 1 FROM trips WHERE id = ?").get(req.params.tid)) return res.status(404).json({ erro: "Viagem não encontrada." });
   req.membro = m || { role: "organizador", passageiro_id: null, trip_id: req.params.tid, user_id: req.user.id };
+  next();
+}
+function admin(req, res, next) {
+  if (!req.user.is_admin) return res.status(403).json({ erro: "Só o administrador pode fazer isso." });
   next();
 }
 function organizador(req, res, next) {
@@ -297,6 +302,15 @@ function createApp() {
     res.sendFile(path.join(FILES_DIR, f.id));
   });
 
+  /* configurações (só administrador) */
+  app.get("/api/admin/config", auth, admin, (req, res) => res.json({ tunel: tunel.status() }));
+  app.put("/api/admin/config/tunel", auth, admin, (req, res) => {
+    const r = tunel.salvar(req.body && req.body.token);
+    if (r.erro) return res.status(400).json({ erro: r.erro });
+    res.json({ tunel: tunel.status() });
+  });
+  app.delete("/api/admin/config/tunel", auth, admin, (req, res) => { tunel.remover(); res.json({ tunel: tunel.status() }); });
+
   app.use("/api", (req, res) => res.status(404).json({ erro: "Rota não encontrada." }));
 
   /* app (PWA) */
@@ -313,6 +327,6 @@ function createApp() {
 setInterval(() => db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now()), 6 * 3600e3).unref();
 
 if (require.main === module) {
-  createApp().listen(PORT, () => console.log(`Viagens rodando na porta ${PORT}`));
+  createApp().listen(PORT, () => { console.log(`Viagens rodando na porta ${PORT}`); tunel.aoIniciar(); });
 }
 module.exports = { createApp };
