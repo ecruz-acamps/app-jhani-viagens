@@ -54,6 +54,8 @@ configurar() {
   echo; verde "Configuração"
   local porta usuario nome senha senha2 token
   porta="$(pergunta 'Porta local do app (o Cloudflare Tunnel aponta para ela)' '4012')"
+  local endereco="127.0.0.1"
+  if [ "$(pergunta 'Liberar acesso também pela rede local (http://IP-do-servidor:porta)? s/n' 'n')" = "s" ]; then endereco="0.0.0.0"; fi
   usuario="$(pergunta 'Usuário do administrador' 'erick')"
   nome="$(pergunta 'Nome do administrador' "$usuario")"
   while true; do
@@ -70,6 +72,7 @@ configurar() {
   umask 077
   cat > .env <<EOF
 PORTA=${porta}
+ENDERECO=${endereco}
 ADMIN_USER=${usuario}
 ADMIN_NAME=${nome}
 ADMIN_PASSWORD=${senha}
@@ -90,6 +93,10 @@ instalar() {
     sed -i '/^ADMIN_PASSWORD=/d' .env
     local porta; porta="$(grep '^PORTA=' .env | cut -d= -f2)"
     echo; verde "Pronto! O app está rodando em http://127.0.0.1:${porta}"
+    if grep -q '^ENDERECO=0.0.0.0' .env; then
+      local ip; ip="$(hostname -I 2>/dev/null | awk '{print $1}')"
+      echo "Na rede local: http://${ip:-IP-do-servidor}:${porta}"
+    fi
     if grep -q '^TUNNEL_TOKEN=.\+' .env; then
       echo "No painel da Cloudflare, configure o hostname público do túnel com o serviço: http://app:4012"
     else
@@ -103,6 +110,8 @@ instalar() {
 
 atualizar() {
   docker_ok
+  # versões antigas pediam editar o docker-compose.yml à mão; desfaz para o git pull passar
+  git diff --quiet -- docker-compose.yml || git checkout -- docker-compose.yml
   git pull --ff-only
   compose up -d --build
   esperar_saude && verde "Atualizado." || { vermelho "O app não respondeu após atualizar. Veja: ./instalador.sh logs"; exit 1; }
