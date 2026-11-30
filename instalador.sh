@@ -6,6 +6,7 @@
 #   ./instalador.sh status     mostra se está rodando
 #   ./instalador.sh logs       mostra os registros do app
 #   ./instalador.sh whatsapp   liga o servidor de WhatsApp (WAHA) para os lembretes
+#   ./instalador.sh atualizador liga o botão Atualizar dentro do app
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -37,6 +38,7 @@ compose() {
   local perfis=()
   if [ -f .env ] && grep -q '^TUNNEL_TOKEN=.\+' .env; then perfis+=(--profile tunel); fi
   if [ -f .env ] && grep -q '^WAHA_URL=.\+' .env; then perfis+=(--profile whatsapp); fi
+  if [ -f .env ] && grep -q '^ATUALIZADOR_URL=.\+' .env; then perfis+=(--profile atualizador); fi
   $DOCKER compose ${perfis[@]+"${perfis[@]}"} "$@"
 }
 
@@ -75,6 +77,9 @@ configurar() {
   local zap=""
   echo; aviso_whatsapp
   [ "$(pergunta 'Ativar os lembretes por WhatsApp (instala o WAHA)? s/n' 'n')" = "s" ] && zap="s"
+  local atu=""
+  echo; aviso_atualizador
+  [ "$(pergunta 'Ligar o botão Atualizar? s/n' 's')" = "s" ] && atu="s"
   umask 077
   cat > .env <<EOF
 PORTA=${porta}
@@ -85,6 +90,7 @@ ADMIN_PASSWORD=${senha}
 TUNNEL_TOKEN=${token}
 EOF
   [ -n "$zap" ] && ativar_whatsapp_env
+  [ -n "$atu" ] && ativar_atualizador_env
   verde "Configuração salva em .env"
 }
 
@@ -110,6 +116,29 @@ whatsapp() {
   ativar_whatsapp_env
   compose up -d
   esperar_saude && verde "WhatsApp ligado. Entre no app como administrador, abra Configurações e conecte lendo o QR code." || { vermelho "O app não respondeu. Veja: ./instalador.sh logs"; exit 1; }
+}
+
+ativar_atualizador_env() {
+  grep -q '^ATUALIZADOR_URL=.\+' .env 2>/dev/null && return 0
+  { echo "PROJETO_DIR=$(pwd -P)"; echo "ATUALIZADOR_URL=http://atualizador:4013"; echo "ATUALIZADOR_KEY=$(segredo)"; } >> .env
+}
+
+aviso_atualizador() {
+  amarelo "Botão Atualizar dentro do app"
+  echo "  Liga um pequeno container 'atualizador', que tem acesso ao Docker deste servidor (necessário para"
+  echo "  reiniciar o app). Ele não abre porta, só aceita pedidos do app com uma chave secreta, e o app só"
+  echo "  pede quando o administrador confirma a senha. Se preferir, deixe desligado e use ./instalador.sh atualizar."
+}
+
+atualizador() {
+  docker_ok
+  [ -f .env ] || { vermelho "Rode ./instalador.sh primeiro."; exit 1; }
+  [ -d .git ] || { vermelho "Esta pasta não é um clone do git; o atualizador precisa dele."; exit 1; }
+  aviso_atualizador
+  if [ "$(pergunta 'Ligar o botão Atualizar? s/n' 's')" != "s" ]; then return; fi
+  ativar_atualizador_env
+  compose up -d --build
+  esperar_saude && verde "Pronto. No app, abra Configurações > Atualização do app." || { vermelho "O app não respondeu. Veja: ./instalador.sh logs"; exit 1; }
 }
 
 instalar() {
@@ -167,5 +196,6 @@ case "${1:-instalar}" in
   status) docker_ok; compose ps ;;
   logs) docker_ok; compose logs --tail=200 -f app ;;
   whatsapp) whatsapp ;;
-  *) echo "Uso: $0 [instalar|atualizar|backup|status|logs|whatsapp]"; exit 1 ;;
+  atualizador) atualizador ;;
+  *) echo "Uso: $0 [instalar|atualizar|backup|status|logs|whatsapp|atualizador]"; exit 1 ;;
 esac

@@ -400,7 +400,37 @@ function vConfig(){const c=S.cfg;return `<div class="auth" style="max-width:640p
   <p class="muted" style="margin:12px 0 0;font-size:.85rem">Já usa um túnel da Cloudflare instalado direto no servidor? Então não precisa de token aqui: basta adicionar nesse túnel um hostname público com o serviço <span class="mono">http://localhost:4012</span>. Se a porta do app for outra, use a que você escolheu no instalador.</p>
   </div></details>
   </div>
+  ${vAtualizacao()}
   ${vWhatsapp()}</div>`}
+/* ---------- atualização do app (administrador) ---------- */
+function atuVersao(v){return v?`<span class="mono">${esc(v.commit)}</span> · ${esc(fmtDate((v.data||"").slice(0,10)))} · ${esc(v.assunto||"")}`:"—"}
+function atuHTML(){const a=S.atu;if(!a)return '<p class="muted" style="margin:0">Carregando…</p>';
+  if(a.instalado===false)return '<div class="notice" style="margin:0">O botão de atualizar ainda não está ligado. No servidor, rode <span class="mono">./instalador.sh atualizar</span> uma vez e depois <span class="mono">./instalador.sh atualizador</span>. Dali em diante você atualiza por aqui.</div>';
+  if(a.indisponivel&&!a.reiniciando)return `<div class="notice err" style="margin:0">${esc(a.erro||"Atualizador indisponível.")}</div>`;
+  let h="";
+  if(a.fase==="atualizando"||a.reiniciando){
+    const ps=a.passos||[];
+    h+=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="pill warn"><span class="dot"></span>Atualizando…</span><span class="muted" style="font-size:.85rem">Não feche esta tela. O app fica fora do ar por alguns minutos e volta sozinho.</span></div>
+    ${a.reiniciando?'<div class="notice" style="margin:0">O app está reiniciando. Esta tela volta sozinha quando ele subir.</div>':""}
+    <div style="display:grid;gap:4px;font-size:.9rem">${ps.map((x,i)=>`<div>${i<ps.length-1?"✓":"✱"} ${esc(x)}</div>`).join("")}</div>`;
+  }else{
+    h+=`<div style="font-size:.92rem"><span class="muted">Versão instalada:</span> ${atuVersao(a.atual)}</div>`;
+    if(a.erroVerificacao)h+=`<div class="notice err" style="margin:0">${esc(a.erroVerificacao)}</div>`;
+    else if(a.verificadoEm&&a.atrasados>0)h+=`<div><b>Há ${a.atrasados} atualiza${a.atrasados>1?"ções":"ção"} disponíve${a.atrasados>1?"is":"l"}:</b><ul style="margin:6px 0 0;padding-left:18px;font-size:.88rem">${(a.novidades||[]).map(n=>`<li>${esc(n)}</li>`).join("")}</ul></div>
+      <form id="formAtu" style="display:grid;gap:8px"><div class="field"><label class="lb" for="atu_senha">Sua senha de administrador, para confirmar</label><input id="atu_senha" name="senha" type="password" autocomplete="current-password" required></div>
+      <p class="muted" style="margin:0;font-size:.82rem">O app faz um backup do banco, baixa o código novo, reconstrói e reinicia (cerca de 1 a 3 minutos fora do ar). Se a versão nova não subir, ele volta sozinho para a anterior.</p>
+      <div style="display:flex;justify-content:flex-end"><button class="primary" type="submit">Atualizar agora</button></div></form>`;
+    else if(a.verificadoEm)h+='<div class="pill on" style="justify-self:start">Você está na versão mais recente</div>';
+    if(a.fase==="concluido"&&S.atuAplicou)h+='<div class="notice" style="margin:0;color:var(--ink)">✓ Atualização concluída. Recarregando o app…</div>';
+    else if(a.fase==="concluido"&&a.fim&&a.para)h+=`<div class="muted" style="font-size:.82rem">Última atualização: ${esc(hora(a.fim))}</div>`;
+    if(a.fase==="erro")h+=`<div class="notice err" style="margin:0">${esc(a.erro||"A atualização falhou.")}</div>`;
+    h+=`<div><button type="button" data-act="atu-verificar">Verificar atualizações</button></div>`;
+  }
+  if(S.atuErr)h+=`<div class="err" role="alert">${esc(S.atuErr)}</div>`;
+  if((a.log||[]).length&&(a.fase==="atualizando"||a.fase==="erro"||a.reiniciando||S.atuAplicou))h+=`<details${a.fase==="erro"?" open":""}><summary class="muted" style="cursor:pointer;font-size:.85rem">Registro da atualização</summary><pre class="mono" style="white-space:pre-wrap;font-size:.74rem;max-height:240px;overflow:auto;margin:8px 0 0">${esc(a.log.slice(-60).join("\n"))}</pre></details>`;
+  return h}
+function vAtualizacao(){S.atuLast=atuHTML();return `<hr style="border:0;border-top:1px solid var(--line);margin:6px 0"><h3 style="margin:4px 0 0">Atualização do app</h3><div id="atuStatus" style="display:grid;gap:10px">${S.atuLast}</div>`}
+function atuAtualizar(){const el=$("#atuStatus");if(!el)return;const h=atuHTML();if(S.atuLast!==h){el.innerHTML=h;S.atuLast=h}}
 const WA_NOMES={boasVindas:"Boas-vindas",contagem:"Contagem regressiva",partida:"Dia da partida",hospedagem:"Hospedagem (véspera do check-in)",voo:"Voo (véspera)",pagamento:"Valor do mês"};
 function waStatusHTML(){const w=S.wa;if(!w)return '<p class="muted" style="margin:0">Carregando…</p>';const ss=w.sessao||{};
   const pill=ss.status==="WORKING"?`<span class="pill on"><span class="dot"></span>Conectado${ss.numero?" · +"+esc(ss.numero):""}</span>`:`<span class="pill ${ss.status==="SCAN_QR_CODE"||ss.status==="STARTING"?"warn":""}">${esc(WA_ST[ss.status]||ss.status)}</span>`;
@@ -433,12 +463,15 @@ async function waCarregar(){try{S.wa=await api("GET","/admin/whatsapp");S.waErr=
 function waAtualizar(){const el=$("#waStatus");if(el)el.innerHTML=waStatusHTML()}
 let cfTimer=null;
 async function carregarCfg(){try{S.cfg=(await api("GET","/admin/config")).tunel}catch(e){S.cfgErr=e.message}
+  try{const prev=S.atu;const n=await api("GET","/admin/atualizacao");S.atu=n;if(prev&&prev.fase==="atualizando"&&n.fase==="concluido")S.atuAplicou=true;
+    if(S.atuAplicou&&n.fase==="concluido"&&!S.atuRecarregou){S.atuRecarregou=true;setTimeout(()=>location.reload(),2500)}}
+  catch(e){if(S.atu&&(S.atu.fase==="atualizando"||S.atu.reiniciando)&&!e.status){S.atu.reiniciando=true}else if(!S.atu)S.atu={instalado:true,indisponivel:true,erro:e.message}}
   const primeira=!S.wa;
   try{S.wa=await api("GET","/admin/whatsapp");S.waErr=null;S.waQrT=Math.floor(Date.now()/15000)}catch(e){S.waErr=e.message}
   if(S.tela!=="config"){clearInterval(cfTimer);cfTimer=null;return}
   const el=$("#cfStatus");if(el)el.innerHTML=cfStatusHTML();
-  if(primeira&&S.wa)render();else waAtualizar();}
-function abrirConfig(){if(S.tela!=="config")S.voltar=S.tela;S.tela="config";S.cfgErr=null;S.wa=null;S.waMsg=null;render();carregarCfg().then(()=>render());clearInterval(cfTimer);cfTimer=setInterval(carregarCfg,3000)}
+  if(primeira&&S.wa)render();else{waAtualizar();atuAtualizar()}}
+function abrirConfig(){if(S.tela!=="config")S.voltar=S.tela;S.tela="config";S.cfgErr=null;S.wa=null;S.waMsg=null;S.atu=null;S.atuErr=null;S.atuAplicou=false;S.atuRecarregou=false;render();carregarCfg().then(()=>render());clearInterval(cfTimer);cfTimer=setInterval(carregarCfg,3000)}
 function vViagens(){const me=S.me;const ts=me?me.trips:[];return `<div class="auth" style="max-width:560px">${marca()}
   <div class="card" style="display:grid;gap:10px"><div class="sec-head" style="margin:0"><h2>Suas viagens</h2><span class="muted">Olá, ${esc(me&&me.user.nome||"")}</span></div>
   ${ts.length?ts.map(t=>`<button class="tripbtn" data-act="abrir-viagem" data-id="${esc(t.id)}"><b>${esc(t.nome)}</b><span class="pill${t.role==="organizador"?" on":""}">${t.role==="organizador"?"Organizador":"Participante"}</span></button>`).join(""):'<p class="muted" style="margin:0">Você ainda não está em nenhuma viagem.</p>'}
@@ -864,6 +897,7 @@ document.addEventListener("click",e=>{
     case "voltar-app":S.tela=S.voltar&&S.voltar!=="senha"?S.voltar:(TRIP?"app":"viagens");return render();
     case "sair":return sair();
     case "config":return abrirConfig();
+    case "atu-verificar":return (async()=>{t.disabled=true;S.atuErr=null;try{S.atu=await api("POST","/admin/atualizacao/verificar")}catch(e){S.atuErr=e.message}atuAtualizar()})();
     case "lemb-toggle":return (async()=>{try{await api("PUT",`/trips/${TRIP}/lembretes`,{ativo:!S.lemb.ativo});S.lembMsg=null;await carregarLemb()}catch(e){S.lembMsg=e.message;render()}})();
     case "lemb-boasvindas":return (async()=>{t.disabled=true;try{const r=await api("POST",`/trips/${TRIP}/lembretes/boas-vindas`);S.lembMsg=r.enfileiradas?`Enviando para ${r.enfileiradas} pessoa(s)${r.jaEnviadas?`, ${r.jaEnviadas} já tinham recebido`:""}. As mensagens saem com alguns segundos de intervalo.`:(r.jaEnviadas?"Todos já receberam a boas-vindas.":"Ninguém com telefone cadastrado.");if(r.semTelefone&&r.semTelefone.length)S.lembMsg+=` Sem telefone: ${r.semTelefone.join(", ")}.`;await carregarLemb();setTimeout(()=>S.tab==="lembretes"&&carregarLemb(),6000)}catch(e){S.lembMsg=e.message;render()}})();
     case "wa-conectar":case "wa-desconectar":return (async()=>{t.disabled=true;try{S.wa.sessao=(await api("POST",`/admin/whatsapp/${t.dataset.act==="wa-conectar"?"conectar":"desconectar"}`)).sessao;S.waErr=null}catch(e){S.waErr=e.message}waAtualizar()})();
@@ -907,6 +941,7 @@ document.addEventListener("submit",async e=>{
     if(f.id==="formLogin"){S.loginErr=null;S.loginUser=f.username.value.trim();await api("POST","/login",{username:f.username.value.trim(),password:f.password.value});await iniciar();return}
     if(f.id==="formSenha"){S.senhaErr=null;if(f.nova.value!==f.conf.value)throw new Error("As duas senhas novas não são iguais.");
       await api("POST","/me/senha",{atual:f.atual.value,nova:f.nova.value});await atualizarMe();S.tela=TRIP?"app":"viagens";if(!TRIP)return iniciar();render();return}
+    if(f.id==="formAtu"){S.atuErr=null;S.atu=await api("POST","/admin/atualizacao/aplicar",{senha:f.senha.value});S.atuAplicou=true;atuAtualizar();return}
     if(f.id==="formWaTeste"){S.waMsg=null;await api("POST","/admin/whatsapp/teste",{telefone:f.telefone.value});const m=$("#waMsg");if(m)m.textContent="Teste enviado. Confira no WhatsApp.";return}
     if(f.id==="formWa"){const modelos={};Object.keys(WA_NOMES).forEach(k=>{modelos[k]=f["m_"+k].value});
       const r=await api("PUT","/admin/whatsapp",{ativo:f.ativo.checked,hora:+f.hora.value,diaCobranca:+f.diaCobranca.value,modelos});Object.assign(S.wa,r);S.waMsg="Salvo.";render();return}
@@ -914,7 +949,7 @@ document.addEventListener("submit",async e=>{
     if(f.id==="formNovaViagem"){const r=await api("POST","/trips",{nome:f.nome.value.trim()});await atualizarMe();return abrirViagem(r.id)}
   }catch(x){
     if(f.id==="formLogin")S.loginErr=x.status===0?"Sem conexão com o servidor.":x.message;
-    else if(f.id==="formSenha")S.senhaErr=x.message;else if(f.id==="formTunel")S.cfgErr=x.message;else if(f.id==="formWa"||f.id==="formWaTeste")S.waMsg=x.message;else S.viagensErr=x.message;
+    else if(f.id==="formSenha")S.senhaErr=x.message;else if(f.id==="formTunel")S.cfgErr=x.message;else if(f.id==="formWa"||f.id==="formWaTeste")S.waMsg=x.message;else if(f.id==="formAtu"){S.atuErr=x.message;atuAtualizar()}else S.viagensErr=x.message;
     render();
   }finally{if(btn&&btn.isConnected)btn.disabled=false}
 });
