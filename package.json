@@ -1,0 +1,19 @@
+{
+  "name": "viagens",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gestão de viagens em grupo: despesas, parcelas, roteiro. Auto-hospedado, PWA.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.7.0",
+    "cookie-parser": "^1.4.7",
+    "express": "^4.21.2",
+    "multer": "^2.0.2"
+  }
+}
