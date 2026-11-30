@@ -50,6 +50,19 @@ Se preferir rodar o túnel fora do app, no painel da Cloudflare (Zero Trust > Ne
 
 Por padrão o app só escuta em `127.0.0.1`, então não fica exposto na rede sem passar pelo túnel. Para liberar na rede local depois da instalação, coloque `ENDERECO=0.0.0.0` no arquivo `.env` e rode `docker compose up -d`. O login usa cookie seguro quando o acesso vem pelo HTTPS da Cloudflare.
 
+### Lembretes por WhatsApp
+
+Boas-vindas e avisos automáticos pelo WhatsApp, com um servidor próprio ([WAHA](https://waha.devlike.pro)) que roda num container ao lado do app.
+
+> **Atenção:** o WhatsApp não tem API oficial gratuita para isso. O WAHA usa o WhatsApp Web, o que contraria os termos do WhatsApp e pode levar ao **banimento do número**. Use um **chip dedicado**, nunca o seu número principal, e mande só para conhecidos que esperam as mensagens. O app envia uma mensagem por vez, com intervalo de alguns segundos, e respeita quem responde **PARAR**.
+
+1. Ligue: `./instalador.sh whatsapp` (ou responda `s` na pergunta do instalador).
+2. No app, como administrador: **Configurações › Lembretes por WhatsApp › Conectar WhatsApp** e leia o QR code com o celular do chip dedicado (WhatsApp › Aparelhos conectados). Mande uma mensagem de teste.
+3. Ajuste a hora do envio diário e os textos das mensagens (usam `{nome}`, `{viagem}`, `{local}`...).
+4. Em cada viagem, aba **Lembretes** (organizador): cadastre os passageiros com telefone, toque em **Enviar boas-vindas** e ligue os **avisos automáticos**.
+
+O que o app envia sozinho, todo dia na hora configurada: contagem regressiva (30, 15, 7, 3 e 1 dia antes) e mensagem no dia da partida, véspera do check-in de cada hospedagem, véspera de cada voo (avisa se o cartão de embarque está no app) e, no dia escolhido do mês, o valor da parcela ainda não paga. Cada mensagem sai uma única vez por pessoa e fica registrada no histórico. Quem responder **PARAR** deixa de receber (e **VOLTAR** reativa); no cadastro do passageiro também dá para desmarcar o aviso.
+
 ### Instalar no celular
 
 Abra o endereço no navegador do celular, entre e use **Adicionar à tela inicial** (Safari no iPhone, menu do Chrome no Android).

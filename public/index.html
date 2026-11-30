@@ -333,7 +333,7 @@ function render(){
   const estado=S.offline?`<span class="pill warn"><span class="dot"></span>Offline${S.atualizadoEm?" · dados de "+hora(S.atualizadoEm):""}</span>`:'<span class="pill on"><span class="dot"></span>Sincronizado</span>';
   const pend=S.pendentes?`<span class="pill">${S.pendentes} alteração(ões) aguardando envio</span>`:"";
   const datas=v.inicio?`${fmtDate(v.inicio)}${v.fim?" a "+fmtDate(v.fim):""}`:"Datas a definir";
-  const tabs=org?[["resumo","Resumo"],["despesas","Despesas"],["hospedagens","Hospedagem"],["voos","Passagens aéreas"],["roteiro","Roteiro"],["mensal","Valor mensal"],["passageiros","Passageiros"],["acessos","Acessos"]]
+  const tabs=org?[["resumo","Resumo"],["despesas","Despesas"],["hospedagens","Hospedagem"],["voos","Passagens aéreas"],["roteiro","Roteiro"],["mensal","Valor mensal"],["passageiros","Passageiros"],["lembretes","Lembretes"],["acessos","Acessos"]]
     :[["mensal","Quanto eu devo"],["despesas","Minhas despesas"],["roteiro","Roteiro"],["hospedagens","Hospedagem"],["voos","Passagens aéreas"],["passageiros","Meus dados"]];
   const varias=(S.me&&(S.me.trips.length>1||S.me.user.is_admin));
   const meu=org?`<div class="label">Total gasto</div><div class="v num">${money(totalGasto())}</div>`:`<div class="label">Falta pagar</div><div class="v num">${money(restanteDe(S.passageiro_id))}</div>`;
@@ -343,7 +343,7 @@ function render(){
     <nav class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${S.tab===k}" data-tab="${k}">${l}</button>`).join("")}</nav>`;
   if(S.err)h+=`<div class="notice err">${esc(S.err)}</div>`;
   if(!org&&!S.passageiro_id)h+=`<div class="notice">Seu acesso ainda não está ligado a um passageiro desta viagem. Peça ao organizador para fazer essa ligação.</div>`;
-  h+=({resumo:vResumo,despesas:vDespesas,hospedagens:vHosp,voos:vVoos,mensal:vMensal,roteiro:vRoteiro,passageiros:vPass,acessos:vAcessos}[S.tab]||vResumo)();
+  h+=({resumo:vResumo,despesas:vDespesas,hospedagens:vHosp,voos:vVoos,mensal:vMensal,roteiro:vRoteiro,passageiros:vPass,lembretes:vLembretes,acessos:vAcessos}[S.tab]||vResumo)();
   app.innerHTML=h;
 }
 function restanteDe(pid){if(!pid)return 0;const {o}=mensal();let r=0;Object.entries(o).forEach(([m,row])=>{if(row[pid]&&!S.pagamentos[m+"_"+pid])r+=row[pid]});return r}
@@ -399,12 +399,46 @@ function vConfig(){const c=S.cfg;return `<div class="auth" style="max-width:640p
   </ol>
   <p class="muted" style="margin:12px 0 0;font-size:.85rem">Já usa um túnel da Cloudflare instalado direto no servidor? Então não precisa de token aqui: basta adicionar nesse túnel um hostname público com o serviço <span class="mono">http://localhost:4012</span>. Se a porta do app for outra, use a que você escolheu no instalador.</p>
   </div></details>
-  </div></div>`}
+  </div>
+  ${vWhatsapp()}</div>`}
+const WA_NOMES={boasVindas:"Boas-vindas",contagem:"Contagem regressiva",partida:"Dia da partida",hospedagem:"Hospedagem (véspera do check-in)",voo:"Voo (véspera)",pagamento:"Valor do mês"};
+function waStatusHTML(){const w=S.wa;if(!w)return '<p class="muted" style="margin:0">Carregando…</p>';const ss=w.sessao||{};
+  const pill=ss.status==="WORKING"?`<span class="pill on"><span class="dot"></span>Conectado${ss.numero?" · +"+esc(ss.numero):""}</span>`:`<span class="pill ${ss.status==="SCAN_QR_CODE"||ss.status==="STARTING"?"warn":""}">${esc(WA_ST[ss.status]||ss.status)}</span>`;
+  let h=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${pill}`;
+  if(ss.instalado!==false&&ss.status!=="INDISPONIVEL"){h+=ss.status==="WORKING"||ss.status==="SCAN_QR_CODE"||ss.status==="STARTING"?'<button class="ghost danger" data-act="wa-desconectar">Desconectar</button>':'<button class="primary" data-act="wa-conectar">Conectar WhatsApp</button>'}h+="</div>";
+  if(ss.status==="NAO_INSTALADO")h+='<div class="notice" style="margin:0">O servidor do WhatsApp (WAHA) não está instalado. No servidor, rode <span class="mono">./instalador.sh</span>, escolha ativar o WhatsApp e depois <span class="mono">./instalador.sh atualizar</span>.</div>';
+  if(ss.erro)h+=`<div class="notice err" style="margin:0">${esc(ss.erro)}</div>`;
+  if(ss.status==="SCAN_QR_CODE")h+=`<div style="display:grid;gap:8px;justify-items:center"><img id="waQr" src="/api/admin/whatsapp/qr?t=${S.waQrT||0}" alt="QR code do WhatsApp" width="240" height="240" style="background:#fff;padding:8px;border-radius:8px"><div class="muted" style="font-size:.86rem;text-align:center">No celular com o chip da viagem: WhatsApp › Aparelhos conectados › Conectar um aparelho, e aponte para este código.</div></div>`;
+  if(S.waErr)h+=`<div class="notice err" style="margin:0">${esc(S.waErr)}</div>`;
+  if(w.log&&w.log.length)h+=`<details><summary class="muted" style="cursor:pointer;font-size:.85rem">Últimos envios (${w.log.length})</summary><div style="font-size:.82rem;display:grid;gap:4px;margin-top:8px">${w.log.slice(0,15).map(x=>`<div>${esc(hora(x.created_at))} · ${esc(x.telefone)} · ${esc(x.tipo)} · <b>${esc(LOG_ST[x.status]||x.status)}</b>${x.erro?` <span class="muted">(${esc(x.erro)})</span>`:""}</div>`).join("")}</div></details>`;
+  return h}
+function vWhatsapp(){const w=S.wa;
+  return `<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">
+  <h3 style="margin:4px 0 0">Lembretes por WhatsApp</h3>
+  <div class="notice" style="margin:0"><b>Atenção:</b> o WhatsApp não tem API oficial gratuita para isso. O app usa o WhatsApp Web por um servidor próprio (WAHA), o que contraria os termos do WhatsApp e pode levar ao <b>banimento do número</b>. Use um <b>chip dedicado</b> (nunca o seu número principal), mande só para conhecidos que esperam as mensagens e mantenha poucos envios. O app já manda com intervalo entre as mensagens e respeita quem responde PARAR.</div>
+  <div id="waStatus" style="display:grid;gap:10px">${waStatusHTML()}</div>
+  ${w?`<form id="formWaTeste" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><div class="field" style="flex:1;min-width:180px"><label class="lb" for="wa_tel">Mensagem de teste para</label><input id="wa_tel" name="telefone" type="tel" placeholder="(11) 91234-5678" required></div><button type="submit">Enviar teste</button></form>
+  <form id="formWa" style="display:grid;gap:10px">
+    <label class="checks" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="ativo" ${w.ativo?"checked":""}> Enviar lembretes automáticos (nas viagens em que o organizador ligar)</label>
+    <div class="fields"><div class="field"><label class="lb" for="wa_hora">Hora do envio diário</label><select id="wa_hora" name="hora">${Array.from({length:24},(_,i)=>`<option value="${i}" ${w.hora===i?"selected":""}>${String(i).padStart(2,"0")}:00</option>`).join("")}</select></div>
+    <div class="field"><label class="lb" for="wa_dia">Dia do mês do aviso de pagamento</label><select id="wa_dia" name="diaCobranca">${Array.from({length:28},(_,i)=>`<option value="${i+1}" ${w.diaCobranca===i+1?"selected":""}>${i+1}</option>`).join("")}</select></div></div>
+    <details><summary style="cursor:pointer;font-weight:600">Textos das mensagens</summary>
+    <p class="muted" style="font-size:.85rem;margin:8px 0">Pode usar: <span class="mono">{nome} {viagem} {destino} {periodo} {diasTexto} {local} {endereco} {hora} {reserva} {origem} {numero} {partida} {localizador} {mes} {valor} {restante}</span>. Uma linha com campo vazio some sozinha. Deixe em branco para voltar ao texto padrão.</p>
+    ${Object.keys(WA_NOMES).map(k=>`<div class="field"><label class="lb" for="wa_m_${k}">${WA_NOMES[k]}</label><textarea id="wa_m_${k}" name="m_${k}" rows="5" spellcheck="true">${esc(w.modelos[k]||"")}</textarea></div>`).join("")}
+    </details>
+    <div class="err" role="alert" id="waMsg">${esc(S.waMsg||"")}</div>
+    <div style="display:flex;justify-content:flex-end"><button class="primary" type="submit">Salvar lembretes</button></div>
+  </form>`:""}`}
+async function waCarregar(){try{S.wa=await api("GET","/admin/whatsapp");S.waErr=null}catch(e){S.waErr=e.message}}
+function waAtualizar(){const el=$("#waStatus");if(el)el.innerHTML=waStatusHTML()}
 let cfTimer=null;
 async function carregarCfg(){try{S.cfg=(await api("GET","/admin/config")).tunel}catch(e){S.cfgErr=e.message}
+  const primeira=!S.wa;
+  try{S.wa=await api("GET","/admin/whatsapp");S.waErr=null;S.waQrT=Math.floor(Date.now()/15000)}catch(e){S.waErr=e.message}
   if(S.tela!=="config"){clearInterval(cfTimer);cfTimer=null;return}
-  const el=$("#cfStatus");if(el)el.innerHTML=cfStatusHTML();}
-function abrirConfig(){if(S.tela!=="config")S.voltar=S.tela;S.tela="config";S.cfgErr=null;render();carregarCfg().then(()=>render());clearInterval(cfTimer);cfTimer=setInterval(carregarCfg,3000)}
+  const el=$("#cfStatus");if(el)el.innerHTML=cfStatusHTML();
+  if(primeira&&S.wa)render();else waAtualizar();}
+function abrirConfig(){if(S.tela!=="config")S.voltar=S.tela;S.tela="config";S.cfgErr=null;S.wa=null;S.waMsg=null;render();carregarCfg().then(()=>render());clearInterval(cfTimer);cfTimer=setInterval(carregarCfg,3000)}
 function vViagens(){const me=S.me;const ts=me?me.trips:[];return `<div class="auth" style="max-width:560px">${marca()}
   <div class="card" style="display:grid;gap:10px"><div class="sec-head" style="margin:0"><h2>Suas viagens</h2><span class="muted">Olá, ${esc(me&&me.user.nome||"")}</span></div>
   ${ts.length?ts.map(t=>`<button class="tripbtn" data-act="abrir-viagem" data-id="${esc(t.id)}"><b>${esc(t.nome)}</b><span class="pill${t.role==="organizador"?" on":""}">${t.role==="organizador"?"Organizador":"Participante"}</span></button>`).join(""):'<p class="muted" style="margin:0">Você ainda não está em nenhuma viagem.</p>'}
@@ -415,6 +449,26 @@ function vViagens(){const me=S.me;const ts=me?me.trips:[];return `<div class="au
 /* ---------- acessos (organizador) ---------- */
 function senhaAleatoria(){const a="abcdefghjkmnpqrstuvwxyz23456789";let s="";const r=new Uint32Array(10);crypto.getRandomValues(r);r.forEach(n=>s+=a[n%a.length]);return s}
 async function carregarMembros(){try{S.membros=await api("GET",`/trips/${TRIP}/membros`);S.membrosErr=null}catch(e){S.membrosErr=e.message}render()}
+/* ---------- lembretes por WhatsApp (organizador) ---------- */
+const WA_ST={WORKING:"Conectado",SCAN_QR_CODE:"Aguardando QR code",STARTING:"Iniciando",STOPPED:"Desconectado",FAILED:"Falhou",NAO_INSTALADO:"Não instalado",INDISPONIVEL:"Indisponível"};
+const LOG_ST={enviado:"Enviado",erro:"Erro",enviando:"Enviando"};
+async function carregarLemb(){try{S.lemb=await api("GET",`/trips/${TRIP}/lembretes`);S.lembErr=null}catch(e){S.lembErr=e.status===0?"Sem internet.":e.message}if(S.tab==="lembretes")render()}
+function vLembretes(){
+  let h=`<div class="sec-head"><div><h2>Lembretes por WhatsApp</h2><div class="muted" style="font-size:.88rem">Boas-vindas e avisos automáticos para os passageiros: contagem regressiva, hospedagem, voo e valor do mês.</div></div></div>`;
+  if(S.lembErr)return h+`<div class="notice err">${esc(S.lembErr)}</div>`;
+  const l=S.lemb;if(!l)return h+'<p class="muted">Carregando…</p>';
+  h+=`<div class="card" style="display:grid;gap:12px;margin-bottom:16px">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="pill ${l.whatsappPronto?"on":"warn"}">WhatsApp: ${esc(WA_ST[l.statusWhatsapp]||l.statusWhatsapp)}</span>${l.adminAtivo?"":'<span class="pill warn">Envio automático desligado pelo administrador</span>'}</div>
+    ${l.whatsappPronto?"":'<div class="notice" style="margin:0">O WhatsApp ainda não está conectado. O administrador conecta em <b>Configurações</b>.</div>'}
+    <div><b>${l.passageiros.comTelefone}</b> de ${l.passageiros.total} passageiros têm telefone${l.passageiros.semLembretes?` · ${l.passageiros.semLembretes} optaram por não receber`:""}. Cadastre o telefone em <b>Passageiros</b>.</div>
+    ${S.lembMsg?`<div class="notice" style="margin:0;color:var(--ink)">${esc(S.lembMsg)}</div>`:""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" data-act="lemb-boasvindas" ${l.whatsappPronto&&l.passageiros.comTelefone?"":"disabled"}>Enviar boas-vindas</button>
+    <button data-act="lemb-toggle" aria-pressed="${l.ativo}">${l.ativo?"✓ Avisos automáticos ligados nesta viagem · desligar":"Ligar avisos automáticos desta viagem"}</button></div>
+    <p class="muted" style="margin:0;font-size:.82rem">Termine de cadastrar os passageiros e toque em <b>Enviar boas-vindas</b>: cada pessoa recebe a mensagem uma única vez (${l.boasVindasEnviadas} já recebeu). Depois, com os avisos ligados, o app manda os lembretes sozinho todos os dias na hora que o administrador definiu. Quem responder <b>PARAR</b> deixa de receber.</p></div>`;
+  h+=`<h3 style="margin:0 0 8px">Últimos envios</h3>`;
+  h+=l.log.length?`<div class="card" style="padding:0;overflow:auto"><table><thead><tr><th>Quando</th><th>Para</th><th>Tipo</th><th>Situação</th></tr></thead><tbody>${l.log.map(x=>`<tr><td>${esc(hora(x.created_at))}</td><td>${esc(pname(x.passageiro_id))} <span class="muted">${esc(x.telefone)}</span></td><td>${esc(x.tipo)}</td><td><span class="pill ${x.status==="enviado"?"on":x.status==="erro"?"warn":""}" ${x.erro?`title="${esc(x.erro)}"`:""}>${esc(LOG_ST[x.status]||x.status)}</span></td></tr>`).join("")}</tbody></table></div>`:'<p class="muted">Nada enviado ainda.</p>';
+  return h;
+}
 function vAcessos(){
   if(!S.membros&&!S.membrosErr){carregarMembros();return '<p class="muted">Carregando acessos…</p>'}
   const ms=S.membros||[];const ps=pList();const ligados=new Set(ms.map(m=>m.passageiro_id).filter(Boolean));
@@ -709,6 +763,7 @@ function formPass(p){
     ${fld("telefone","Telefone",p.telefone||"","tel",'placeholder="(11) 91234-5678"')}${fld("cpf","CPF",p.cpf||"","text",'inputmode="numeric" placeholder="000.000.000-00"')}
     ${fld("passaporte","Nº do passaporte",p.passaporte||"","text",'class="iata-in"')}${fld("validade","Validade do passaporte",p.validade||"","date")}
     ${fld("nascimento","Data de nascimento",p.nascimento||"","date")}${fld("obs","Observações",p.obs||"","textarea")}</div>
+    <label class="checks" style="display:flex;gap:8px;align-items:center;margin:4px 0 12px"><input type="checkbox" name="lembretes" ${p.lembretes===false?"":"checked"}> Receber avisos da viagem no WhatsApp (precisa do telefone)</label>
     <fieldset><legend>Fotos dos documentos</legend>
      ${docs.length?`<div class="checks">${docs.map((d,i)=>`<label><input type="checkbox" name="rmdoc" value="${i}"> remover ${esc(d.nome||"documento "+(i+1))}</label>`).join("")}</div>`:`<span class="muted" style="font-size:.88rem">Opcional. Anexe foto do RG, CPF, passaporte ou visto.</span>`}
      <input id="f_docs" name="docs" type="file" accept="image/*,application/pdf" multiple>
@@ -716,7 +771,7 @@ function formPass(p){
   async f=>{const nome=f.nome.value.trim();if(!nome)throw new Error("Informe o nome completo.");
     const rm=new Set($$("input[name=rmdoc]:checked",f).map(i=>+i.value));
     const novos=[];for(const file of Array.from(f.docs.files))novos.push(await uploadComprovante(file));
-    await save("passageiros",p.id||uid(),{nome,telefone:f.telefone.value.trim(),cpf:f.cpf.value.trim(),passaporte:f.passaporte.value.trim().toUpperCase(),validade:f.validade.value,nascimento:f.nascimento.value,obs:f.obs.value.trim(),docs:docs.filter((_,i)=>!rm.has(i)).concat(novos)})});
+    await save("passageiros",p.id||uid(),{nome,telefone:f.telefone.value.trim(),cpf:f.cpf.value.trim(),passaporte:f.passaporte.value.trim().toUpperCase(),validade:f.validade.value,nascimento:f.nascimento.value,obs:f.obs.value.trim(),lembretes:f.lembretes.checked,docs:docs.filter((_,i)=>!rm.has(i)).concat(novos)})});
 }
 function formHosp(x){
   x=x||{};const d=x.despesaId&&S.despesas[x.despesaId];
@@ -799,7 +854,7 @@ async function delItem(col,id){
 /* ---------- eventos ---------- */
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-tab],[data-act],[data-filtro]");if(!t||dlg.contains(t))return;
-  if(t.dataset.tab){S.tab=t.dataset.tab;S.err=null;if(S.tab==="acessos"){S.membros=null;S.membrosErr=null}lsSet("viagens-aba:"+TRIP,S.tab);render();return}
+  if(t.dataset.tab){S.tab=t.dataset.tab;S.err=null;if(S.tab==="acessos"){S.membros=null;S.membrosErr=null}if(S.tab==="lembretes"){S.lemb=null;S.lembMsg=null;carregarLemb()}lsSet("viagens-aba:"+TRIP,S.tab);render();return}
   if(t.dataset.filtro){S.filtro=t.dataset.filtro;render();return}
   const id=t.dataset.id;
   switch(t.dataset.act){
@@ -809,6 +864,9 @@ document.addEventListener("click",e=>{
     case "voltar-app":S.tela=S.voltar&&S.voltar!=="senha"?S.voltar:(TRIP?"app":"viagens");return render();
     case "sair":return sair();
     case "config":return abrirConfig();
+    case "lemb-toggle":return (async()=>{try{await api("PUT",`/trips/${TRIP}/lembretes`,{ativo:!S.lemb.ativo});S.lembMsg=null;await carregarLemb()}catch(e){S.lembMsg=e.message;render()}})();
+    case "lemb-boasvindas":return (async()=>{t.disabled=true;try{const r=await api("POST",`/trips/${TRIP}/lembretes/boas-vindas`);S.lembMsg=r.enfileiradas?`Enviando para ${r.enfileiradas} pessoa(s)${r.jaEnviadas?`, ${r.jaEnviadas} já tinham recebido`:""}. As mensagens saem com alguns segundos de intervalo.`:(r.jaEnviadas?"Todos já receberam a boas-vindas.":"Ninguém com telefone cadastrado.");if(r.semTelefone&&r.semTelefone.length)S.lembMsg+=` Sem telefone: ${r.semTelefone.join(", ")}.`;await carregarLemb();setTimeout(()=>S.tab==="lembretes"&&carregarLemb(),6000)}catch(e){S.lembMsg=e.message;render()}})();
+    case "wa-conectar":case "wa-desconectar":return (async()=>{t.disabled=true;try{S.wa.sessao=(await api("POST",`/admin/whatsapp/${t.dataset.act==="wa-conectar"?"conectar":"desconectar"}`)).sessao;S.waErr=null}catch(e){S.waErr=e.message}waAtualizar()})();
     case "cf-remover":return confirmClick(t,async()=>{try{S.cfg=(await api("DELETE","/admin/config/tunel")).tunel;S.cfgErr=null}catch(e){S.cfgErr=e.message}render()});
     case "novo-acesso":S.novoAcesso=null;return formAcesso();
     case "reset-senha":S.novoAcesso=null;return formReset(id);
@@ -849,11 +907,14 @@ document.addEventListener("submit",async e=>{
     if(f.id==="formLogin"){S.loginErr=null;S.loginUser=f.username.value.trim();await api("POST","/login",{username:f.username.value.trim(),password:f.password.value});await iniciar();return}
     if(f.id==="formSenha"){S.senhaErr=null;if(f.nova.value!==f.conf.value)throw new Error("As duas senhas novas não são iguais.");
       await api("POST","/me/senha",{atual:f.atual.value,nova:f.nova.value});await atualizarMe();S.tela=TRIP?"app":"viagens";if(!TRIP)return iniciar();render();return}
+    if(f.id==="formWaTeste"){S.waMsg=null;await api("POST","/admin/whatsapp/teste",{telefone:f.telefone.value});const m=$("#waMsg");if(m)m.textContent="Teste enviado. Confira no WhatsApp.";return}
+    if(f.id==="formWa"){const modelos={};Object.keys(WA_NOMES).forEach(k=>{modelos[k]=f["m_"+k].value});
+      const r=await api("PUT","/admin/whatsapp",{ativo:f.ativo.checked,hora:+f.hora.value,diaCobranca:+f.diaCobranca.value,modelos});Object.assign(S.wa,r);S.waMsg="Salvo.";render();return}
     if(f.id==="formTunel"){S.cfgErr=null;S.cfg=(await api("PUT","/admin/config/tunel",{token:f.token.value})).tunel;render();return}
     if(f.id==="formNovaViagem"){const r=await api("POST","/trips",{nome:f.nome.value.trim()});await atualizarMe();return abrirViagem(r.id)}
   }catch(x){
     if(f.id==="formLogin")S.loginErr=x.status===0?"Sem conexão com o servidor.":x.message;
-    else if(f.id==="formSenha")S.senhaErr=x.message;else if(f.id==="formTunel")S.cfgErr=x.message;else S.viagensErr=x.message;
+    else if(f.id==="formSenha")S.senhaErr=x.message;else if(f.id==="formTunel")S.cfgErr=x.message;else if(f.id==="formWa"||f.id==="formWaTeste")S.waMsg=x.message;else S.viagensErr=x.message;
     render();
   }finally{if(btn&&btn.isConnected)btn.disabled=false}
 });
