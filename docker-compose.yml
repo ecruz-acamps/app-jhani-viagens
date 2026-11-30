@@ -7,9 +7,9 @@ services:
     env_file: .env
     environment:
       DATA_DIR: /data
-      PORT: "8080"
+      PORT: "4012"
     ports:
-      - "127.0.0.1:${PORTA:-8080}:8080"
+      - "127.0.0.1:${PORTA:-4012}:4012"
     volumes:
       - ./data:/data
 
