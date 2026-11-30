@@ -260,6 +260,15 @@ async function uploadComprovante(file){
   try{const r=await api("POST",`/trips/${TRIP}/arquivos`,fd,true);return {id:r.id,nome:r.nome,tipo:r.tipo}}
   catch(e){if(!e.status)throw new Error("Sem internet agora. Salve sem o arquivo e anexe quando a conexão voltar.");throw e}
 }
+/* baixa os cartões de embarque para o cache do app, para abrirem sem internet no aeroporto */
+async function guardarCartoesOffline(){
+  if(!("caches" in window))return;
+  try{const cache=await caches.open("arquivos");
+    for(const v of Object.values(S.voos||{}))for(const c of v.cartoes||[]){
+      const url=await comprovanteURL(c);if(!url||await cache.match(url))continue;
+      const r=await fetch(url,{credentials:"same-origin"});if(r.ok)await cache.put(url,r)}
+  }catch(e){}
+}
 async function comprovanteURL(c){return c&&c.id?`${API}/trips/${TRIP}/arquivos/${encodeURIComponent(c.id)}`:null}
 function reaplicarFila(){fila.forEach(op=>{if(op.col==="viagem"){if(op.op==="put")S.viagem=op.data}else if(op.op==="put")S[op.col][op.id]={...op.data,id:op.id};else delete S[op.col][op.id]})}
 async function carregarViagem(silencioso){
@@ -267,7 +276,7 @@ async function carregarViagem(silencioso){
   const c=lsGet(cacheKey(),null);
   if(c&&!silencioso){aplicarDados(c);reaplicarFila();S.atualizadoEm=c.em;S.tela="app";ajustarAba();render()}
   try{
-    const d=await api("GET",`/trips/${TRIP}/data`);aplicarDados(d);reaplicarFila();S.atualizadoEm=Date.now();persist();S.offline=false;
+    const d=await api("GET",`/trips/${TRIP}/data`);aplicarDados(d);reaplicarFila();S.atualizadoEm=Date.now();persist();S.offline=false;guardarCartoesOffline();
   }catch(e){
     if(e.status===401){S.tela="login";render();return}
     if(e.status===404||e.status===403){try{localStorage.removeItem("viagens-trip")}catch(x){}TRIP=null;S.tela="viagens";render();return}
@@ -525,6 +534,7 @@ function vVoos(){
      <div class="kv"><div><div class="label">Partida</div><div class="v">${esc(fmtDT(x.partida)||"—")}</div></div><div><div class="label">Chegada</div><div class="v">${esc(fmtDT(x.chegada)||"—")}</div></div></div>
      ${(x.passageiros||[]).length?`<div class="names">${x.passageiros.map(id=>`<span class="pill">${esc(pname(id))}</span>`).join("")}</div>`:""}
      ${x.obs?`<p class="muted" style="margin:10px 0 0;font-size:.88rem">${esc(x.obs)}</p>`:""}
+     ${(x.cartoes||[]).length?`<div class="names" style="margin-top:10px">${x.cartoes.map((c,i)=>`<button class="ghost" data-act="ver-cartao" data-id="${esc(x.id)}" data-i="${i}">🎫 Cartão de embarque${c.passageiro?" · "+esc(pname(c.passageiro)):""}</button>`).join("")}</div>`:S.role!=="participante"?`<p class="muted" style="margin:10px 0 0;font-size:.82rem">Sem cartão de embarque · use Editar para anexar</p>`:""}
    </div><div class="stub"><div><div class="label">Localizador</div><div class="v mono" style="font-weight:700;font-size:1.1rem;overflow-wrap:anywhere">${esc(x.localizador||"—")}</div></div>
      <div style="font-size:.88rem">${costLine(x.despesaId)}</div>
      <div><button class="ghost" data-act="edit-voo" data-id="${esc(x.id)}">Editar</button><button class="ghost danger" data-act="del-voo" data-id="${esc(x.id)}">Excluir</button></div></div></div>`).join("")}</div>`;
@@ -723,19 +733,26 @@ function formHosp(x){
   bindExp(form);
 }
 function formVoo(x){
-  x=x||{};const d=x.despesaId&&S.despesas[x.despesaId];const ps=pList();const sel=x.passageiros||ps.map(p=>p.id);
+  x=x||{};const d=x.despesaId&&S.despesas[x.despesaId];const ps=pList();const sel=x.passageiros||ps.map(p=>p.id);const cartoes=x.cartoes||[];
   const form=openDialog(x.id?"Editar passagem":"Nova passagem aérea",`<div class="fields">${fld("companhia","Companhia aérea",x.companhia||"")}${fld("numero","Nº do voo",x.numero||"","text",'class="iata-in" placeholder="LA3456"')}
     ${fld("origem","Origem (código do aeroporto)",x.origem||"","text",'class="iata-in" maxlength="4" placeholder="GRU"')}${fld("destino","Destino (código do aeroporto)",x.destino||"","text",'class="iata-in" maxlength="4" placeholder="LIS"')}
     ${fld("partida","Partida",x.partida||"","datetime-local")}${fld("chegada","Chegada",x.chegada||"","datetime-local")}${fld("localizador","Localizador",x.localizador||"","text",'class="iata-in"')}</div>
     ${ps.length?`<div class="field"><span class="lb">Passageiros neste voo</span><div class="checks">${ps.map(p=>`<label><input type="checkbox" name="vpass" value="${esc(p.id)}" ${sel.includes(p.id)?"checked":""}> ${esc(p.nome)}</label>`).join("")}</div></div>`:""}
     <div class="fields">${fld("obs","Observações (bagagem, assento…)",x.obs||"","textarea")}</div>
+    <fieldset><legend>Cartões de embarque</legend>
+     ${cartoes.length?`<div class="checks">${cartoes.map((c,i)=>`<label><input type="checkbox" name="tirarcartao" value="${i}"> remover ${esc(c.nome||"cartão "+(i+1))}${c.passageiro?" ("+esc(pname(c.passageiro))+")":""}</label>`).join("")}</div>`:`<span class="muted" style="font-size:.88rem">Opcional. Foto, print ou PDF do cartão de embarque. Cada pessoa vê só o próprio.</span>`}
+     <div class="fields">${ps.length?`<div class="field"><label class="lb" for="f_cpass">De quem é o cartão</label><select id="f_cpass" name="cpass"><option value="">Todos do voo</option>${ps.map(p=>`<option value="${esc(p.id)}" ${sel.length===1&&sel[0]===p.id?"selected":""}>${esc(p.nome)}</option>`).join("")}</select></div>`:""}
+     <div class="field"><label class="lb" for="f_cartoes">Anexar cartão</label><input id="f_cartoes" name="cartoes" type="file" accept="image/*,application/pdf" multiple></div></div>
+    </fieldset>
     ${expBlock(d,{legend:"Custo da passagem"})}`,
   async f=>{const origem=f.origem.value.trim().toUpperCase(),destino=f.destino.value.trim().toUpperCase();
     if(!origem||!destino)throw new Error("Informe origem e destino.");
     if(f.partida.value&&f.chegada.value&&f.chegada.value<f.partida.value)throw new Error("A chegada é antes da partida.");
     const id=x.id||uid();const numero=f.numero.value.trim().toUpperCase();
+    const tirar=new Set($$("input[name=tirarcartao]:checked",f).map(i=>+i.value));const dono=f.cpass?f.cpass.value||null:null;
+    const novosC=[];for(const file of Array.from(f.cartoes.files))novosC.push({...await uploadComprovante(file),passageiro:dono});
     const despesaId=await syncLinked(f,"voos",id,x.despesaId,`Passagem ${origem} → ${destino}${numero?" ("+numero+")":""}`,"passagem");
-    await save("voos",id,{companhia:f.companhia.value.trim(),numero,origem,destino,partida:f.partida.value,chegada:f.chegada.value,localizador:f.localizador.value.trim().toUpperCase(),passageiros:$$("input[name=vpass]:checked",f).map(i=>i.value),obs:f.obs.value.trim(),despesaId});
+    await save("voos",id,{companhia:f.companhia.value.trim(),numero,origem,destino,partida:f.partida.value,chegada:f.chegada.value,localizador:f.localizador.value.trim().toUpperCase(),passageiros:$$("input[name=vpass]:checked",f).map(i=>i.value),obs:f.obs.value.trim(),cartoes:cartoes.filter((_,i)=>!tirar.has(i)).concat(novosC),despesaId});
   });
   bindExp(form);
 }
@@ -816,6 +833,7 @@ document.addEventListener("click",e=>{
     case "del-rot":return confirmClick(t,()=>delItem("roteiro",id));
     case "toggle-vis":{const x=S.roteiro[id];if(!x)return;t.disabled=true;save("roteiro",id,{...x,visitado:!x.visitado}).catch(e=>{S.err="Não foi possível salvar: "+(e&&e.message||"erro");render()});return}
     case "ver-comp":return verComp(S.despesas[id]);
+    case "ver-cartao":{const v=S.voos[id];const c=v&&(v.cartoes||[])[+t.dataset.i];return c&&verArquivo(c,`Cartão de embarque ${v.origem||""} → ${v.destino||""}`,(c.passageiro?pname(c.passageiro)+" · ":"")+(v.numero||"")+(v.partida?" · "+fmtDT(v.partida):""));}
     case "ver-doc":{const p=S.passageiros[id];const d=p&&(p.docs||[])[+t.dataset.i];return d&&verArquivo(d,"Documento de "+p.nome,d.nome||"");}
   }
 });

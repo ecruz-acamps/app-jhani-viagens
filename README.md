@@ -4,6 +4,7 @@ App para organizar viagens em grupo: passageiros, hospedagens, passagens aéreas
 
 - **Várias viagens:** o administrador cria as viagens; o organizador de cada uma cria o usuário e a senha dos participantes.
 - **Cada participante vê só o que é dele:** quanto falta pagar, o valor de cada mês, as despesas em que tem parte, o roteiro, os voos e as hospedagens. Não edita nada.
+- **Cartão de embarque:** em cada passagem o organizador anexa o cartão (foto, print ou PDF), de todos ou de uma pessoa. Cada participante vê só o dele, e o arquivo fica guardado no aparelho para abrir sem internet no aeroporto.
 - **PWA:** instala na tela inicial do celular e abre sem internet com os últimos dados. O que o organizador lançar offline é enviado quando a conexão voltar (comprovantes precisam de internet para subir).
 - **Auto-hospedado:** um container Docker com Node.js e SQLite. Os dados ficam na pasta `data/` do seu servidor.
 

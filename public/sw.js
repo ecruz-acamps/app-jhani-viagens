@@ -1,6 +1,6 @@
 /* Service worker: guarda o app para abrir sem internet.
    Os dados da viagem ficam no aparelho (localStorage) e a API nunca é cacheada aqui. */
-const VERSAO = "viagens-v1";
+const VERSAO = "viagens-v2";
 const APP = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
