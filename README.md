@@ -20,8 +20,9 @@ cd app-jhani-viagens
 O instalador pergunta:
 
 1. a porta local do app (padrão `4012`);
-2. o usuário, o nome e a senha do administrador;
-3. o token do Cloudflare Tunnel, **só** se você quiser que o túnel rode dentro do Docker.
+2. se o app também deve abrir pela rede local, em `http://IP-do-servidor:4012` (padrão: não, só pelo túnel);
+3. o usuário, o nome e a senha do administrador;
+4. o token do Cloudflare Tunnel, **só** se você quiser que o túnel rode dentro do Docker.
 
 Depois ele monta a imagem, sobe o app e mostra o endereço local.
 
@@ -34,7 +35,7 @@ No painel da Cloudflare (Zero Trust > Networks > Tunnels), crie um *Public hostn
 | Já instalado no servidor | `http://localhost:4012` |
 | Dentro do Docker (token informado no instalador) | `http://app:4012` |
 
-O app só escuta em `127.0.0.1`, então não fica exposto na rede sem passar pelo túnel. O login usa cookie seguro quando o acesso vem pelo HTTPS da Cloudflare.
+Por padrão o app só escuta em `127.0.0.1`, então não fica exposto na rede sem passar pelo túnel. Para liberar na rede local depois da instalação, coloque `ENDERECO=0.0.0.0` no arquivo `.env` e rode `docker compose up -d`. O login usa cookie seguro quando o acesso vem pelo HTTPS da Cloudflare.
 
 ### Instalar no celular
 

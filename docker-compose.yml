@@ -9,7 +9,9 @@ services:
       DATA_DIR: /data
       PORT: "4012"
     ports:
-      - "127.0.0.1:${PORTA:-4012}:4012"
+      # ENDERECO=127.0.0.1 (padrão): só o próprio servidor e o Cloudflare Tunnel acessam.
+      # ENDERECO=0.0.0.0: libera também pela rede local (http://IP-do-servidor:PORTA).
+      - "${ENDERECO:-127.0.0.1}:${PORTA:-4012}:4012"
     volumes:
       - ./data:/data
 
