@@ -39,7 +39,7 @@ compose() {
 }
 
 esperar_saude() {
-  local porta; porta="$(grep '^PORTA=' .env | cut -d= -f2)"; porta="${porta:-8080}"
+  local porta; porta="$(grep '^PORTA=' .env | cut -d= -f2)"; porta="${porta:-4012}"
   for _ in $(seq 1 60); do
     if curl -fs "http://127.0.0.1:${porta}/api/saude" >/dev/null 2>&1; then return 0; fi
     sleep 2
@@ -53,7 +53,7 @@ configurar() {
   fi
   echo; verde "Configuração"
   local porta usuario nome senha senha2 token
-  porta="$(pergunta 'Porta local do app (o Cloudflare Tunnel aponta para ela)' '8080')"
+  porta="$(pergunta 'Porta local do app (o Cloudflare Tunnel aponta para ela)' '4012')"
   usuario="$(pergunta 'Usuário do administrador' 'erick')"
   nome="$(pergunta 'Nome do administrador' "$usuario")"
   while true; do
@@ -91,7 +91,7 @@ instalar() {
     local porta; porta="$(grep '^PORTA=' .env | cut -d= -f2)"
     echo; verde "Pronto! O app está rodando em http://127.0.0.1:${porta}"
     if grep -q '^TUNNEL_TOKEN=.\+' .env; then
-      echo "No painel da Cloudflare, configure o hostname público do túnel com o serviço: http://app:8080"
+      echo "No painel da Cloudflare, configure o hostname público do túnel com o serviço: http://app:4012"
     else
       echo "No painel da Cloudflare, configure o hostname público do túnel com o serviço: http://localhost:${porta}"
     fi

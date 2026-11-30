@@ -19,7 +19,7 @@ cd app-jhani-viagens
 
 O instalador pergunta:
 
-1. a porta local do app (padrão `8080`);
+1. a porta local do app (padrão `4012`);
 2. o usuário, o nome e a senha do administrador;
 3. o token do Cloudflare Tunnel, **só** se você quiser que o túnel rode dentro do Docker.
 
@@ -31,8 +31,8 @@ No painel da Cloudflare (Zero Trust > Networks > Tunnels), crie um *Public hostn
 
 | Onde roda o cloudflared | Serviço no hostname |
 | --- | --- |
-| Já instalado no servidor | `http://localhost:8080` |
-| Dentro do Docker (token informado no instalador) | `http://app:8080` |
+| Já instalado no servidor | `http://localhost:4012` |
+| Dentro do Docker (token informado no instalador) | `http://app:4012` |
 
 O app só escuta em `127.0.0.1`, então não fica exposto na rede sem passar pelo túnel. O login usa cookie seguro quando o acesso vem pelo HTTPS da Cloudflare.
 
@@ -81,7 +81,7 @@ O id da viagem aparece no endereço da API (`/api/trips/<id>/...`) ou no banco.
 
 ```bash
 npm install
-ADMIN_USER=admin ADMIN_PASSWORD=admin123 npm start   # http://localhost:8080
+ADMIN_USER=admin ADMIN_PASSWORD=admin123 npm start   # http://localhost:4012
 npm test                                             # testes da API e das permissões
 ```
 

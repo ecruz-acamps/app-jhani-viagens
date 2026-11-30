@@ -9,7 +9,7 @@ const multer = require("multer");
 const { db, FILES_DIR } = require("./db");
 const { filtrarParaParticipante, arquivosVisiveis } = require("./permissoes");
 
-const PORT = Number(process.env.PORT || 8080);
+const PORT = Number(process.env.PORT || 4012);
 const SESSION_DAYS = Number(process.env.SESSION_DAYS || 60);
 const COLS = new Set(["viagem", "passageiros", "hospedagens", "voos", "despesas", "pagamentos", "roteiro"]);
 const ID_RE = /^[A-Za-z0-9_\-:.]{1,80}$/;
