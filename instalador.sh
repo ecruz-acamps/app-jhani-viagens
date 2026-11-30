@@ -5,6 +5,7 @@
 #   ./instalador.sh backup     gera um backup em ./backups
 #   ./instalador.sh status     mostra se está rodando
 #   ./instalador.sh logs       mostra os registros do app
+#   ./instalador.sh whatsapp   liga o servidor de WhatsApp (WAHA) para os lembretes
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -34,7 +35,8 @@ docker_ok() {
 
 compose() {
   local perfis=()
-  if [ -f .env ] && grep -q '^TUNNEL_TOKEN=.\+' .env; then perfis=(--profile tunel); fi
+  if [ -f .env ] && grep -q '^TUNNEL_TOKEN=.\+' .env; then perfis+=(--profile tunel); fi
+  if [ -f .env ] && grep -q '^WAHA_URL=.\+' .env; then perfis+=(--profile whatsapp); fi
   $DOCKER compose ${perfis[@]+"${perfis[@]}"} "$@"
 }
 
@@ -70,6 +72,9 @@ configurar() {
   echo "  - Mais fácil: deixe em branco e, depois de instalar, cole o token em Configurações, dentro do app"
   echo "  - Ou cole aqui o token do túnel para rodá-lo num container separado (Zero Trust > Networks > Tunnels)"
   read -r -s -p "Token do túnel (opcional): " token; echo
+  local zap=""
+  echo; aviso_whatsapp
+  [ "$(pergunta 'Ativar os lembretes por WhatsApp (instala o WAHA)? s/n' 'n')" = "s" ] && zap="s"
   umask 077
   cat > .env <<EOF
 PORTA=${porta}
@@ -79,7 +84,32 @@ ADMIN_NAME=${nome}
 ADMIN_PASSWORD=${senha}
 TUNNEL_TOKEN=${token}
 EOF
+  [ -n "$zap" ] && ativar_whatsapp_env
   verde "Configuração salva em .env"
+}
+
+segredo() { openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+ativar_whatsapp_env() {
+  grep -q '^WAHA_URL=.\+' .env 2>/dev/null && return 0
+  { echo "WAHA_URL=http://waha:3000"; echo "WAHA_API_KEY=$(segredo)"; echo "WA_HOOK_KEY=$(segredo)"; } >> .env
+}
+
+aviso_whatsapp() {
+  amarelo "Lembretes por WhatsApp: atenção"
+  echo "  O WhatsApp não tem API oficial gratuita. O WAHA usa o WhatsApp Web, o que contraria os termos"
+  echo "  do WhatsApp e pode levar ao banimento do número. Use um CHIP DEDICADO (não o seu número principal)"
+  echo "  e mande só para conhecidos que esperam as mensagens."
+}
+
+whatsapp() {
+  docker_ok
+  [ -f .env ] || { vermelho "Rode ./instalador.sh primeiro."; exit 1; }
+  aviso_whatsapp
+  if [ "$(pergunta 'Ligar o servidor de WhatsApp (WAHA)? s/n' 's')" != "s" ]; then return; fi
+  ativar_whatsapp_env
+  compose up -d
+  esperar_saude && verde "WhatsApp ligado. Entre no app como administrador, abra Configurações e conecte lendo o QR code." || { vermelho "O app não respondeu. Veja: ./instalador.sh logs"; exit 1; }
 }
 
 instalar() {
@@ -136,5 +166,6 @@ case "${1:-instalar}" in
   backup) backup ;;
   status) docker_ok; compose ps ;;
   logs) docker_ok; compose logs --tail=200 -f app ;;
-  *) echo "Uso: $0 [instalar|atualizar|backup|status|logs]"; exit 1 ;;
+  whatsapp) whatsapp ;;
+  *) echo "Uso: $0 [instalar|atualizar|backup|status|logs|whatsapp]"; exit 1 ;;
 esac

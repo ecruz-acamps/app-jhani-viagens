@@ -9,6 +9,7 @@ const multer = require("multer");
 const { db, FILES_DIR } = require("./db");
 const { filtrarParaParticipante, arquivosVisiveis } = require("./permissoes");
 const tunel = require("./tunel");
+const lembretes = require("./lembretes");
 
 const PORT = Number(process.env.PORT || 4012);
 const SESSION_DAYS = Number(process.env.SESSION_DAYS || 60);
@@ -311,6 +312,8 @@ function createApp() {
   });
   app.delete("/api/admin/config/tunel", auth, admin, (req, res) => { tunel.remover(); res.json({ tunel: tunel.status() }); });
 
+  lembretes.rotas(app, { auth, admin, membro, organizador, lerViagem });
+
   app.use("/api", (req, res) => res.status(404).json({ erro: "Rota não encontrada." }));
 
   /* app (PWA) */
@@ -327,6 +330,6 @@ function createApp() {
 setInterval(() => db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now()), 6 * 3600e3).unref();
 
 if (require.main === module) {
-  createApp().listen(PORT, () => { console.log(`Viagens rodando na porta ${PORT}`); tunel.aoIniciar(); });
+  createApp().listen(PORT, () => { console.log(`Viagens rodando na porta ${PORT}`); tunel.aoIniciar(); lembretes.iniciarAgendador(lerViagem); });
 }
 module.exports = { createApp };

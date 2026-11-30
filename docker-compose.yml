@@ -27,3 +27,21 @@ services:
     depends_on:
       - app
     profiles: ["tunel"]
+
+  # Opcional: servidor de WhatsApp (WAHA) para os lembretes. Ativado por ./instalador.sh whatsapp.
+  # Não publica porta no servidor: só o app o acessa, pela rede interna do Docker.
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: viagens-whatsapp
+    restart: unless-stopped
+    environment:
+      WHATSAPP_API_KEY: ${WAHA_API_KEY:-}
+      WHATSAPP_DEFAULT_ENGINE: WEBJS
+      WHATSAPP_START_SESSION: default
+      WHATSAPP_HOOK_URL: http://app:4012/api/wa/webhook?k=${WA_HOOK_KEY:-}
+      WHATSAPP_HOOK_EVENTS: message
+      WAHA_PRINT_QR: "False"
+    volumes:
+      - ./data/waha:/app/.sessions
+    shm_size: "512mb"
+    profiles: ["whatsapp"]
