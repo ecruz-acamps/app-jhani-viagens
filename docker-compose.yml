@@ -1,0 +1,27 @@
+services:
+  app:
+    build: .
+    image: viagens:local
+    container_name: viagens
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:${PORTA:-8080}:8080"
+    volumes:
+      - ./data:/data
+
+  # Opcional: túnel da Cloudflare dentro do Docker.
+  # Ativado pelo instalador quando você informa o token do túnel.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: viagens-tunel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - app
+    profiles: ["tunel"]
