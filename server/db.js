@@ -55,6 +55,10 @@ CREATE TABLE IF NOT EXISTS files (
   created_by TEXT,
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS settings (
+  chave TEXT PRIMARY KEY,
+  valor TEXT NOT NULL
+);
 `);
 
 module.exports = { db, DATA_DIR, FILES_DIR: path.join(DATA_DIR, "arquivos") };

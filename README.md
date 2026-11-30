@@ -22,18 +22,30 @@ O instalador pergunta:
 1. a porta local do app (padrão `4012`);
 2. se o app também deve abrir pela rede local, em `http://IP-do-servidor:4012` (padrão: não, só pelo túnel);
 3. o usuário, o nome e a senha do administrador;
-4. o token do Cloudflare Tunnel, **só** se você quiser que o túnel rode dentro do Docker.
+4. o token do Cloudflare Tunnel (opcional: o mais fácil é deixar em branco e colar depois na tela **Configurações** do app).
 
 Depois ele monta a imagem, sobe o app e mostra o endereço local.
 
-### Cloudflare Tunnel
+### Publicar pela Cloudflare (tela Configurações)
 
-No painel da Cloudflare (Zero Trust > Networks > Tunnels), crie um *Public hostname* (por exemplo `viagens.seudominio.com.br`) apontando para:
+O jeito mais simples: entre no app com o administrador, clique em **Configurações** e cole o token do túnel. O próprio app roda o `cloudflared` e mostra se está conectado. A tela traz o passo a passo completo; em resumo:
+
+1. Em [one.dash.cloudflare.com](https://one.dash.cloudflare.com) (Zero Trust), abra **Networks › Tunnels** e clique em **Create a tunnel** › **Cloudflared**. Dê um nome, por exemplo `viagens`.
+2. Na tela **Install and run a connector**, copie o comando mostrado (ele contém o token, que começa com `eyJ`) e cole no campo da tela Configurações. Não precisa rodar o comando no servidor.
+3. Quando aparecer **Conectado**, volte à Cloudflare, clique em **Next** e crie o **Public hostname**: subdomínio `viagens`, o seu domínio, serviço `HTTP` e URL `localhost:4012`.
+4. Abra `https://viagens.seudominio.com.br`.
+
+Só o administrador vê essa tela, e o token nunca é mostrado inteiro depois de salvo. Para despublicar, use **Remover token e despublicar**.
+
+### Cloudflare Tunnel por fora do app
+
+Se preferir rodar o túnel fora do app, no painel da Cloudflare (Zero Trust > Networks > Tunnels), crie um *Public hostname* (por exemplo `viagens.seudominio.com.br`) apontando para:
 
 | Onde roda o cloudflared | Serviço no hostname |
 | --- | --- |
 | Já instalado no servidor | `http://localhost:4012` |
 | Dentro do Docker (token informado no instalador) | `http://app:4012` |
+| Dentro do app (token na tela Configurações) | `http://localhost:4012` |
 
 Por padrão o app só escuta em `127.0.0.1`, então não fica exposto na rede sem passar pelo túnel. Para liberar na rede local depois da instalação, coloque `ENDERECO=0.0.0.0` no arquivo `.env` e rode `docker compose up -d`. O login usa cookie seguro quando o acesso vem pelo HTTPS da Cloudflare.
 

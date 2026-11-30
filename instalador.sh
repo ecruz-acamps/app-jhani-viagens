@@ -67,7 +67,8 @@ configurar() {
   echo
   echo "Cloudflare Tunnel:"
   echo "  - Se você JÁ usa o cloudflared neste servidor, deixe em branco e aponte o hostname para http://localhost:${porta}"
-  echo "  - Se quiser que o instalador rode o túnel no Docker, cole o token do túnel (Zero Trust > Networks > Tunnels)"
+  echo "  - Mais fácil: deixe em branco e, depois de instalar, cole o token em Configurações, dentro do app"
+  echo "  - Ou cole aqui o token do túnel para rodá-lo num container separado (Zero Trust > Networks > Tunnels)"
   read -r -s -p "Token do túnel (opcional): " token; echo
   umask 077
   cat > .env <<EOF
@@ -100,7 +101,8 @@ instalar() {
     if grep -q '^TUNNEL_TOKEN=.\+' .env; then
       echo "No painel da Cloudflare, configure o hostname público do túnel com o serviço: http://app:4012"
     else
-      echo "No painel da Cloudflare, configure o hostname público do túnel com o serviço: http://localhost:${porta}"
+      echo "Para publicar pela Cloudflare: entre no app como administrador, abra Configurações e siga o passo a passo."
+      echo "(Se você já usa o cloudflared neste servidor, aponte o hostname para http://localhost:${porta}.)"
     fi
     echo "Depois abra o endereço no celular e use 'Adicionar à tela inicial' para instalar."
   else
