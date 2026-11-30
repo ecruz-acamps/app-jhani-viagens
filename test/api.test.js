@@ -68,6 +68,20 @@ test("fluxo completo com isolamento", async () => {
   assert.equal((await caio("GET", `/trips/${t1}/arquivos/${arq.id}`)).status, 404);
   assert.deepEqual(Object.keys((await caio("GET", `/trips/${t1}/data`)).body.despesas), ["d2"]);
 
+  // cartões de embarque: cada um vê só o seu; um sem dono vale para quem está no voo
+  const up = async nome => { const f = new FormData(); f.append("arquivo", new Blob([Buffer.from("%PDF-1.4 " + nome)], { type: "application/pdf" }), nome + ".pdf"); return (await adm("POST", `/trips/${t1}/arquivos`, f, true)).body; };
+  const cB = await up("bia"), cC = await up("caio"), cT = await up("todos");
+  await adm("PUT", `/trips/${t1}/docs/voos/v1`, { origem: "GRU", destino: "LIS", passageiros: ["pB", "pC"], cartoes: [
+    { ...cB, passageiro: "pB" }, { ...cC, passageiro: "pC" }, { ...cT, passageiro: null }] });
+  await adm("PUT", `/trips/${t1}/docs/voos/v2`, { origem: "LIS", destino: "GRU", passageiros: ["pC"], cartoes: [{ ...cT, passageiro: null }] });
+  const vb = (await bia("GET", `/trips/${t1}/data`)).body.voos;
+  assert.deepEqual(vb.v1.cartoes.map(c => c.id).sort(), [cB.id, cT.id].sort());
+  assert.deepEqual(vb.v2.cartoes, []);
+  assert.equal((await bia("GET", `/trips/${t1}/arquivos/${cB.id}`)).status, 200);
+  assert.equal((await bia("GET", `/trips/${t1}/arquivos/${cC.id}`)).status, 404);
+  assert.equal((await caio("GET", `/trips/${t1}/arquivos/${cC.id}`)).status, 200);
+  assert.equal((await adm("GET", `/trips/${t1}/data`)).body.voos.v1.cartoes.length, 3);
+
   // troca de senha
   assert.equal((await bia("POST", "/me/senha", { atual: "temp1234", nova: "minhanova1" })).status, 200);
   assert.equal((await bia("GET", "/me")).body.user.must_change, false);
