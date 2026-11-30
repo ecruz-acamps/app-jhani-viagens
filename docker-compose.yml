@@ -45,3 +45,21 @@ services:
       - ./data/waha:/app/.sessions
     shm_size: "512mb"
     profiles: ["whatsapp"]
+
+  # Opcional: botão "Atualizar" dentro do app. É o ÚNICO container com acesso ao Docker do servidor
+  # (por isso é separado do app), não publica porta e só aceita pedidos do app, com chave secreta.
+  # Ativado por ./instalador.sh atualizador.
+  atualizador:
+    build: ./updater
+    image: viagens-atualizador:local
+    container_name: viagens-atualizador
+    restart: unless-stopped
+    environment:
+      ATUALIZADOR_KEY: ${ATUALIZADOR_KEY:-}
+      PROJETO_DIR: ${PROJETO_DIR:-/nao-definido}
+    working_dir: ${PROJETO_DIR:-/}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # a pasta do projeto no MESMO caminho do servidor, para o docker compose achar ./data e ./.env
+      - ${PROJETO_DIR:-/nao-definido}:${PROJETO_DIR:-/nao-definido}
+    profiles: ["atualizador"]

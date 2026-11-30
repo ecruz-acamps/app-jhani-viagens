@@ -63,6 +63,18 @@ Boas-vindas e avisos automáticos pelo WhatsApp, com um servidor próprio ([WAHA
 
 O que o app envia sozinho, todo dia na hora configurada: contagem regressiva (30, 15, 7, 3 e 1 dia antes) e mensagem no dia da partida, véspera do check-in de cada hospedagem, véspera de cada voo (avisa se o cartão de embarque está no app) e, no dia escolhido do mês, o valor da parcela ainda não paga. Cada mensagem sai uma única vez por pessoa e fica registrada no histórico. Quem responder **PARAR** deixa de receber (e **VOLTAR** reativa); no cadastro do passageiro também dá para desmarcar o aviso.
 
+### Botão Atualizar dentro do app
+
+Em vez de entrar no servidor e rodar `./instalador.sh atualizar`, o administrador atualiza pelo app: **Configurações › Atualização do app**.
+
+- Mostra a versão instalada, verifica o GitHub e lista as novidades (os commits novos).
+- Ao clicar em **Atualizar agora** (pede a senha do administrador), o app: faz backup do banco (`data/backups/`), baixa o código novo, reconstrói a imagem e reinicia. Mostra cada passo, fica fora do ar por 1 a 3 minutos e a tela volta sozinha. Se a construção ou a subida da versão nova falhar, ele volta para a versão anterior.
+- Recusa atualizar se houver arquivos alterados à mão no servidor (avisa quais).
+
+**Como é seguro:** o app em si não tem acesso ao Docker. Quem tem é um container separado, o `atualizador` (pasta `updater/`), que não publica porta, só aceita pedidos do app com uma chave secreta e sempre executa as mesmas ações fixas, sem receber comando de fora. Mesmo assim, ele tem acesso ao Docker do servidor, o que equivale a controle total da máquina: por isso só liga se você aceitar no instalador. Para ligar depois: `./instalador.sh atualizar` (uma vez, para pegar este código) e `./instalador.sh atualizador`. Para desligar, tire as linhas `PROJETO_DIR`, `ATUALIZADOR_URL` e `ATUALIZADOR_KEY` do `.env` e rode `docker compose rm -sf atualizador`.
+
+O repositório precisa ser acessível sem senha pelo servidor (público, ou com credencial já configurada no `git` de quem instalou).
+
 ### Instalar no celular
 
 Abra o endereço no navegador do celular, entre e use **Adicionar à tela inicial** (Safari no iPhone, menu do Chrome no Android).

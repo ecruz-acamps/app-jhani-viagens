@@ -10,6 +10,7 @@ const { db, FILES_DIR } = require("./db");
 const { filtrarParaParticipante, arquivosVisiveis } = require("./permissoes");
 const tunel = require("./tunel");
 const lembretes = require("./lembretes");
+const atualizacao = require("./atualizacao");
 
 const PORT = Number(process.env.PORT || 4012);
 const SESSION_DAYS = Number(process.env.SESSION_DAYS || 60);
@@ -312,6 +313,7 @@ function createApp() {
   });
   app.delete("/api/admin/config/tunel", auth, admin, (req, res) => { tunel.remover(); res.json({ tunel: tunel.status() }); });
 
+  atualizacao.rotas(app, { auth, admin });
   lembretes.rotas(app, { auth, admin, membro, organizador, lerViagem });
 
   app.use("/api", (req, res) => res.status(404).json({ erro: "Rota não encontrada." }));
