@@ -10,12 +10,19 @@ process.env.WA_DELAY_MS = "0"; process.env.WA_AGENDADOR = "0";
 process.env.WA_HOOK_KEY = "chave-do-webhook-1234"; process.env.WAHA_API_KEY = "k";
 
 // WAHA falso
-const enviadas = []; let statusWaha = "WORKING";
+const enviadas = [], verificadas = []; let statusWaha = "WORKING";
 const waha = http.createServer((req, res) => {
   let b = ""; req.on("data", d => b += d); req.on("end", () => {
     if (req.headers["x-api-key"] !== "k") { res.statusCode = 401; return res.end("{}"); }
     res.setHeader("content-type", "application/json");
     if (req.url === "/api/sessions/default") return res.end(JSON.stringify({ status: statusWaha, me: { id: "5511999990000@c.us", pushName: "Chip" } }));
+    if (req.url.startsWith("/api/contacts/check-exists")) {
+      const fone = new URL(req.url, "http://x").searchParams.get("phone"); verificadas.push(fone);
+      if (fone === "5511900000000") return res.end(JSON.stringify({ numberExists: false }));
+      // contas antigas do Brasil não têm o 9 extra
+      if (fone === "5511988887777") return res.end(JSON.stringify({ numberExists: true, chatId: "551188887777@c.us" }));
+      return res.end(JSON.stringify({ numberExists: true, chatId: fone + "@c.us" }));
+    }
     if (req.url === "/api/sendText") { enviadas.push(JSON.parse(b)); return res.end("{}"); }
     if (req.url === "/api/default/auth/qr") { res.setHeader("content-type", "image/png"); return res.end(Buffer.from("png")); }
     res.end("{}");
@@ -103,10 +110,13 @@ test("fluxo: só admin configura, boas-vindas sem repetir, lembrete diário e PA
   const r1 = (await adm("POST", `/api/trips/${t}/lembretes/boas-vindas`)).body;
   assert.equal(r1.enfileiradas, 2); assert.deepEqual(r1.semTelefone, ["Caio"]);
   await espera(() => enviadas.length >= 2);
-  assert.deepEqual(enviadas.map(e => e.chatId).sort(), ["5511912345678@c.us", "5511988887777@c.us"]);
+  assert.deepEqual(enviadas.map(e => e.chatId).sort(), ["551188887777@c.us", "5511912345678@c.us"]);
   assert.equal(enviadas.find(e => e.chatId.startsWith("551191")).text, "Fala Ana! Bem-vindo à Japão 2027.");
   const r2 = (await adm("POST", `/api/trips/${t}/lembretes/boas-vindas`)).body;
   assert.equal(r2.enfileiradas, 0); assert.equal(r2.jaEnviadas, 2);
+  // número sem WhatsApp: erro claro e nada é enviado
+  const sem = await adm("POST", "/api/admin/whatsapp/teste", { telefone: "11 90000-0000" });
+  assert.equal(sem.status, 502); assert.match(sem.body.erro, /não tem WhatsApp/);
   await new Promise(r => setTimeout(r, 100)); assert.equal(enviadas.length, 2);
 
   // lembretes automáticos só para viagens ativadas
@@ -122,6 +132,7 @@ test("fluxo: só admin configura, boas-vindas sem repetir, lembrete diário e PA
   r = await lembr.rodarLembretes();
   assert.equal(r.enviados, 1);
   assert.equal(enviadas.length, 1); assert.equal(enviadas[0].chatId, "5511912345678@c.us");
+  assert.ok(verificadas.includes("5511988887777") && verificadas.length >= 3);
   assert.match(enviadas[0].text, /Ana, faltam \*7 dias\*/);
   r = await lembr.rodarLembretes(); assert.equal(r.pulado, true, "uma rodada por dia");
 

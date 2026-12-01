@@ -146,10 +146,28 @@ function normalizarTelefone(t) {
 }
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 let cadeia = Promise.resolve();
+/* Pergunta ao WhatsApp qual é o endereço (chatId) real do número. No Brasil, contas antigas não têm o 9
+   extra, e o WhatsApp novo usa um identificador próprio (LID): montar "número@c.us" na mão dá "No LID for user". */
+const chatIds = new Map();
+async function resolverChatId(tel) {
+  if (chatIds.has(tel)) return chatIds.get(tel);
+  let r = null;
+  try { r = await waha("GET", `/api/contacts/check-exists?phone=${encodeURIComponent(tel)}&session=${SESSAO}`); } catch { /* versão sem esse recurso: usa o formato padrão */ }
+  if (r && r.numberExists === false) throw new Error(`O número +${tel} não tem WhatsApp. Confira o DDD e o número.`);
+  const id = r && typeof r.chatId === "string" && r.chatId ? r.chatId : tel + "@c.us";
+  chatIds.set(tel, id);
+  return id;
+}
 function enviarTexto(telefone, texto) {
   // um envio por vez, com intervalo aleatório, para não parecer disparo em massa
   const p = cadeia.then(async () => {
-    const r = await waha("POST", "/api/sendText", { session: SESSAO, chatId: telefone + "@c.us", text: texto });
+    const chatId = await resolverChatId(telefone);
+    let r;
+    try { r = await waha("POST", "/api/sendText", { session: SESSAO, chatId, text: texto }); }
+    catch (e) {
+      if (/No LID/i.test(e.message)) { chatIds.delete(telefone); throw new Error(`O WhatsApp não reconheceu o número +${telefone} (sem LID). Confira o DDD e o número e se ele tem WhatsApp; se o número é o do próprio chip conectado, mande para outro.`); }
+      throw e;
+    }
     await pausa(DELAY_MS !== null ? DELAY_MS : 4000 + Math.random() * 5000);
     return r;
   });
