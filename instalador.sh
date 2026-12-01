@@ -133,7 +133,7 @@ aviso_atualizador() {
 atualizador() {
   docker_ok
   [ -f .env ] || { vermelho "Rode ./instalador.sh primeiro."; exit 1; }
-  [ -d .git ] || { vermelho "Esta pasta não é um clone do git; o atualizador precisa dele."; exit 1; }
+  garantir_git
   aviso_atualizador
   if [ "$(pergunta 'Ligar o botão Atualizar? s/n' 's')" != "s" ]; then return; fi
   ativar_atualizador_env
@@ -169,8 +169,26 @@ instalar() {
   fi
 }
 
+REPO_URL="${REPO_URL:-https://github.com/ecruz-acamps/app-jhani-viagens.git}"
+
+# Atualizar e o botão do app dependem do git. Se a pasta foi copiada ou baixada em zip (sem .git),
+# liga a pasta ao repositório sem mexer no .env nem em data/.
+garantir_git() {
+  [ -d .git ] && return 0
+  command -v git >/dev/null 2>&1 || { vermelho "O git não está instalado. Instale (ex.: sudo apt install git) e rode de novo."; exit 1; }
+  amarelo "Esta pasta não é um clone do git (provavelmente foi copiada ou baixada em zip)."
+  echo "  Posso ligá-la ao repositório $REPO_URL. O .env e a pasta data/ não são alterados."
+  if [ "$(pergunta 'Ligar agora? s/n' 's')" != "s" ]; then vermelho "Sem o git não dá para atualizar."; exit 1; fi
+  git init -q
+  git remote add origin "$REPO_URL" 2>/dev/null || git remote set-url origin "$REPO_URL"
+  git fetch -q origin main || { vermelho "Não consegui baixar de $REPO_URL (repositório privado? sem internet?)."; rm -rf .git; exit 1; }
+  git checkout -q -f -B main origin/main
+  verde "Pasta ligada ao repositório."
+}
+
 atualizar() {
   docker_ok
+  garantir_git
   # versões antigas pediam editar o docker-compose.yml à mão; desfaz para o git pull passar
   git diff --quiet -- docker-compose.yml || git checkout -- docker-compose.yml
   git pull --ff-only
