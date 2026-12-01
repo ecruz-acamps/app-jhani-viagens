@@ -5,4 +5,4 @@ WORKDIR /updater
 COPY server.js ./
 USER root
 EXPOSE 4013
-CMD ["node", "server.js"]
+CMD ["node", "/updater/server.js"]
